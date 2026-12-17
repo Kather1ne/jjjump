@@ -1,4 +1,6 @@
 import hamsterSpriteUrl from '../objects/assets/hamster-pose-set-transparent.png';
+import Background from '../objects/Background.js';
+import Platform from '../objects/Platform.js';
 import { WIDTH, HEIGHT, CENTER_X, COLORS, MIN_LOADING_TIME } from '../config.js';
 
 const BAR_WIDTH = 240;
@@ -40,6 +42,8 @@ export default class BootScene extends Phaser.Scene {
       frameWidth: 724,
       frameHeight: 724,
     });
+    Background.preload(this);
+    Platform.preload(this);
   }
 
   create() {

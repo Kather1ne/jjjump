@@ -12,8 +12,17 @@ export const HEIGHT = pickHeight();
 export const CENTER_X = WIDTH / 2;
 export const CHAR_Y = Math.round(HEIGHT * 0.7); // fixed screen row where the top of the tower always sits
 
-export const PLATFORM_WIDTH = 130;
+export const PLATFORM_WIDTH = 128; // matches the platform art 1:1
 export const PLATFORM_HEIGHT = 21; // blocks stack directly on top of each other
+
+// Narrow platforms: from SHRINK_START on, one random platform in every SHRINK_WINDOW
+// (20–29, 30–39, …) is narrower, but never closer than SHRINK_MIN_GAP to the previous one.
+export const SHRINK_START = 20; // first platform number that can be narrow (inclusive)
+export const SHRINK_WINDOW = 10;
+export const SHRINK_MIN_GAP = 5;
+export const SHRINK_SMALL = 0.33; // −33% width
+export const SHRINK_LARGE_AFTER = 40; // platforms after this number shrink by SHRINK_LARGE
+export const SHRINK_LARGE = 0.5; // −50% width
 
 export const JUMP_HEIGHT = 90; // px above the current tower top
 export const JUMP_DURATION = 660; // ms, whole hop: up + down
@@ -38,6 +47,25 @@ export const STABILITY_BAD_PENALTY = 15;
 export const MAX_SWAY = 36; // px the tower top sways at zero stability; the base stays put
 export const SWAY_BEND_BLOCKS = 12; // how many top blocks bend; lower ones stay still
 
+// Sky background (src/assets/background): how far it has scrolled up, in px,
+// at a given tower height in blocks. The first leg moves with the tower
+// (1 block = PLATFORM_HEIGHT px) so the tower stays planted on the meadow;
+// after that the sky climbs faster, so the zones go by within a real run:
+// meadow → sky → clouds (~40) → sky castle (~100) → space (~120), which then loops.
+export const BG_KEYFRAMES = [
+  [0, 0],
+  [12, 12 * PLATFORM_HEIGHT],
+  [120, 7000],
+];
+export const BG_SPACE_PERIOD = 804; // the picture's top (space) repeats every 804 px
+
+// Platform look by sky zone: a platform gets the skin once the screen's top edge
+// is at or above this row of the sky picture (0 = picture top). Wood below that.
+export const PLATFORM_SKIN_ZONES = [
+  { skin: 'space', fromSkyRow: 2300 }, // space comes into view
+  { skin: 'cloud', fromSkyRow: 3650 }, // the floating castles come into view
+];
+
 export const MIN_LOADING_TIME = 600; // ms, so the loading screen doesn't just flash
 
 export const BEST_SCORE_KEY = 'jjjamp_best_score';
@@ -46,9 +74,6 @@ export const SESSIONS_KEY = 'jjjamp_sessions';
 export const COLORS = {
   background: 0x2b2130,
   backgroundAlt: 0x372a42,
-  ground: 0x4a3a52,
-  platform: 0x8a5a3b,
-  platformTop: 0xa9764f,
   character: 0xe0a35c,
   characterEar: 0xc97f3f,
   characterFace: 0x3a2a1a,
