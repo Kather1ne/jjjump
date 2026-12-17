@@ -1,41 +1,44 @@
 import hamsterSpriteUrl from '../objects/assets/hamster-pose-set-transparent.png';
+import loadingBgUrl from '../assets/ui/loading_bg.webp';
+import progressFillUrl from '../assets/ui/progress_fill.png';
 import Background from '../objects/Background.js';
 import Platform from '../objects/Platform.js';
-import { WIDTH, HEIGHT, CENTER_X, COLORS, MIN_LOADING_TIME } from '../config.js';
+import MenuScene from './MenuScene.js';
+import ResultScene from './ResultScene.js';
+import { COLORS, WIDTH, HEIGHT, CENTER_X, MIN_LOADING_TIME } from '../config.js';
+import { fitArt, smoothTextures } from '../ui/artLayout.js';
 
-const BAR_WIDTH = 240;
-const BAR_HEIGHT = 16;
+// Loading screen art (source picture 941 × 1672; its 477 × 839 window is rows 8–1663).
+const ART = { width: 941, height: 1672, crop: { y: 8, height: 1655 } };
+const FILL = { x: 196, y: 990, width: 548, height: 53 }; // progress bar fill, picture px
 
 // Loading screen: loads every asset once, then opens the main menu.
 export default class BootScene extends Phaser.Scene {
   constructor() {
-    super('Boot');
+    // the loading screen's own art comes first, before preload() runs
+    super({
+      key: 'Boot',
+      pack: {
+        files: [
+          { type: 'image', key: 'loading_bg', url: loadingBgUrl },
+          { type: 'image', key: 'progress_fill', url: progressFillUrl },
+        ],
+      },
+    });
   }
 
   preload() {
+    smoothTextures(this, ['loading_bg', 'progress_fill']);
     this.add.rectangle(CENTER_X, HEIGHT / 2, WIDTH, HEIGHT, COLORS.background);
 
-    this.add.text(CENTER_X, HEIGHT * 0.4, 'J-j-jump!', {
-      fontFamily: 'Arial',
-      fontSize: '44px',
-      color: COLORS.textLight,
-      fontStyle: 'bold',
-    }).setOrigin(0.5);
+    const art = fitArt(ART);
+    art.place(this.add.image(0, 0, 'loading_bg'), 0, 0);
 
-    const barY = HEIGHT * 0.52;
-    this.add.rectangle(CENTER_X, barY, BAR_WIDTH + 6, BAR_HEIGHT + 6)
-      .setStrokeStyle(2, 0xffffff, 0.3);
-    const fill = this.add.rectangle(CENTER_X - BAR_WIDTH / 2, barY, 0, BAR_HEIGHT, COLORS.character)
-      .setOrigin(0, 0.5);
-
-    this.add.text(CENTER_X, barY + 36, 'Loading...', {
-      fontFamily: 'Arial',
-      fontSize: '18px',
-      color: '#c9b896',
-    }).setOrigin(0.5);
-
+    // the fill is revealed left to right, never stretched
+    const fill = art.place(this.add.image(0, 0, 'progress_fill'), FILL.x, FILL.y);
+    fill.setCrop(0, 0, 0, FILL.height);
     this.load.on('progress', (value) => {
-      fill.width = BAR_WIDTH * value;
+      fill.setCrop(0, 0, Math.floor(FILL.width * value), FILL.height);
     });
 
     this.load.spritesheet('hamster', hamsterSpriteUrl, {
@@ -44,6 +47,8 @@ export default class BootScene extends Phaser.Scene {
     });
     Background.preload(this);
     Platform.preload(this);
+    MenuScene.preload(this);
+    ResultScene.preload(this);
   }
 
   create() {

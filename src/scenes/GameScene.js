@@ -15,8 +15,9 @@ import {
   SHRINK_LARGE_AFTER,
   SHRINK_LARGE,
   PLATFORM_SKIN_ZONES,
-  FALL_DURATION,
-  CAMERA_FOLLOW_DURATION,
+  FALL_SPEED_X,
+  CAMERA_SMOOTH_TIME,
+  START_GROUND_GAP,
   DIFFICULTY_START,
   SPEED_INCREASE_PER_PLATFORM,
   MAX_SPEED_MULTIPLIER,
@@ -40,6 +41,13 @@ const LANDING_PREP_DURATION = 100;
 const TEXT_STROKE = "#2b2130"; // keeps text readable over the bright sky
 const LANDING_HOLD_DURATION = 100;
 const BLOCK_SETTLE_DURATION = 120; // ms, a landed block tilts into the tower's bend
+
+// The tower starts low, standing on the meadow path; the view only starts
+// following it once its top climbs to CHAR_Y.
+const START_DROP_BLOCKS = Math.max(
+  0,
+  Math.floor((HEIGHT - START_GROUND_GAP - PLATFORM_HEIGHT - CHAR_Y) / PLATFORM_HEIGHT),
+);
 
 const GRADES = {
   perfect: { label: "Perfect!", color: "#ffd76e" },
@@ -73,7 +81,12 @@ export default class GameScene extends Phaser.Scene {
 
     // world scrolls down as the tower grows; tower holds landed blocks + hamster.
     // The tower stands on the meadow at the bottom of the sky picture.
-    this.world = this.add.container(0, 0);
+    this.cameraTarget = this.cameraYFor(0);
+    this.world = this.add.container(0, this.cameraTarget);
+    this.climbTarget = 0;
+    this.collapsed = false;
+    this.jumpState = null; // set while the hamster is in the air after a tap
+    this.fallState = null; // set while the hamster tumbles off the tower
     this.tower = this.add.container(0, 0);
     this.world.add(this.tower);
 
@@ -128,6 +141,18 @@ export default class GameScene extends Phaser.Scene {
     return tuning.platformSpeed * multiplier;
   }
 
+  // world.y with `blocks` landed: the tower stays where it stands until its top
+  // reaches CHAR_Y, then the view moves up one block per block.
+  cameraYFor(blocks) {
+    return Math.max(blocks, START_DROP_BLOCKS) * PLATFORM_HEIGHT;
+  }
+
+  // Sky scroll with `blocks` landed: still while the view is still, so the
+  // tower stays planted on the meadow.
+  climbFor(blocks) {
+    return skyClimbFor(Math.max(0, blocks - START_DROP_BLOCKS));
+  }
+
   // Sway is purely visual: landings and hits are judged at the tower centre,
   // not where the swaying hamster is drawn.
   hamsterWorldX() {
@@ -156,11 +181,8 @@ export default class GameScene extends Phaser.Scene {
     return Math.round(PLATFORM_WIDTH * (1 - shrink));
   }
 
-  // Skin for the platform with the given number: follows the sky zone on screen
-  // once the tower is that tall.
   platformSkinFor(number) {
-    const topRow = this.sky.topRowFor(skyClimbFor(number));
-    const zone = PLATFORM_SKIN_ZONES.find(({ fromSkyRow }) => topRow <= fromSkyRow);
+    const zone = PLATFORM_SKIN_ZONES.find(({ fromPlatform }) => number >= fromPlatform);
     return zone ? zone.skin : "wood";
   }
 
@@ -178,51 +200,77 @@ export default class GameScene extends Phaser.Scene {
     this.tower.addAt(this.nextPlatform, this.tower.getIndex(this.hamster));
   }
 
+  // The hop is plain ballistics: it peaks jumpHeight above the tower top and
+  // comes down to the next block's level after jumpDuration. Passing that level
+  // it either lands on the platform, falls off past one that has already gone by
+  // ("Too late!"), or — tapped before the platform arrived — drops back onto the
+  // tower top and may jump again.
   handleTap() {
     if (this.busy || this.gameOver) return;
     this.busy = true;
     this.airborne = true;
 
-    const half = tuning.jumpDuration / 2;
-    const standY = this.hamster.y;
-
-    // ── Взлёт ──
+    const up = tuning.jumpHeight;
+    const down = up - PLATFORM_HEIGHT;
+    const t = tuning.jumpDuration / 1000;
+    const gravity = (2 * (Math.sqrt(up) + Math.sqrt(down)) ** 2) / (t * t);
+    this.jumpState = {
+      gravity,
+      vy: -Math.sqrt(2 * gravity * up),
+      standY: this.hamster.y,
+      blockY: this.hamster.y - PLATFORM_HEIGHT,
+      passedBlock: false,
+      landPose: false,
+    };
     this.hamster.jump();
-    this.tweens.add({
-      targets: this.hamster,
-      y: standY - tuning.jumpHeight,
-      duration: half,
-      ease: "Sine.easeOut",
-      onComplete: () => {
-        this.time.delayedCall(half - LANDING_PREP_DURATION, () => {
-          this.hamster.land();
-        });
-
-        // ── Спуск на уровень нового блока ──
-        this.tweens.add({
-          targets: this.hamster,
-          y: standY - PLATFORM_HEIGHT,
-          duration: half,
-          ease: "Sine.easeIn",
-          onComplete: () => this.resolveLanding(),
-        });
-      },
-    });
   }
 
-  resolveLanding() {
-    this.airborne = false;
-    const platform = this.nextPlatform;
-    const offset = platform.offsetRatio(this.hamsterWorldX());
+  updateJump(dt) {
+    const jump = this.jumpState;
+    const hamster = this.hamster;
+    jump.vy += jump.gravity * dt;
+    hamster.y += jump.vy * dt;
 
-    if (offset > SAFE_LANDING_ZONE) {
-      this.onMiss(platform);
+    // brace for landing a moment before touching down
+    const prep = LANDING_PREP_DURATION / 1000;
+    const target = jump.passedBlock ? jump.standY : jump.blockY;
+    if (!jump.landPose && jump.vy > 0 && target - hamster.y <= jump.vy * prep) {
+      jump.landPose = true;
+      hamster.land();
+    }
+
+    if (!jump.passedBlock && jump.vy > 0 && hamster.y >= jump.blockY) {
+      jump.passedBlock = true;
+      const platform = this.nextPlatform;
+      const offset = platform.offsetRatio(this.hamsterWorldX());
+
+      if (offset <= SAFE_LANDING_ZONE) {
+        hamster.y = jump.blockY;
+        this.endJump();
+        const grade =
+          offset <= PERFECT_ZONE ? "perfect" : offset <= GOOD_ZONE ? "good" : "bad";
+        this.onJumpSuccess(platform, grade);
+      } else if (platform.pastCenter()) {
+        // overshot: it keeps falling right away, no pause
+        this.endJump();
+        this.showFeedback("late");
+        this.fall(platform.direction, jump.vy);
+      }
       return;
     }
 
-    const grade =
-      offset <= PERFECT_ZONE ? "perfect" : offset <= GOOD_ZONE ? "good" : "bad";
-    this.onJumpSuccess(platform, grade);
+    if (jump.passedBlock && hamster.y >= jump.standY) {
+      // jumped before the platform came: back on the tower top, free to jump again
+      hamster.y = jump.standY;
+      this.endJump();
+      hamster.stand();
+      this.busy = false;
+    }
+  }
+
+  endJump() {
+    this.jumpState = null;
+    this.airborne = false;
   }
 
   onJumpSuccess(platform, grade) {
@@ -263,20 +311,9 @@ export default class GameScene extends Phaser.Scene {
 
     this.updateSway();
 
-    // camera follows the tower up; the sky scrolls along
-    this.tweens.add({
-      targets: this.world,
-      y: this.world.y + PLATFORM_HEIGHT,
-      duration: CAMERA_FOLLOW_DURATION,
-      ease: "Sine.easeOut",
-    });
-    this.tweens.addCounter({
-      from: this.sky.climb,
-      to: skyClimbFor(this.score),
-      duration: CAMERA_FOLLOW_DURATION,
-      ease: "Sine.easeOut",
-      onUpdate: (tween) => this.sky.setClimb(tween.getValue()),
-    });
+    // the view and the sky glide up after the tower (see updateCamera)
+    this.cameraTarget = this.cameraYFor(this.score);
+    this.climbTarget = this.climbFor(this.score);
 
     this.time.delayedCall(LANDING_HOLD_DURATION, () => {
       this.hamster.stand();
@@ -336,7 +373,7 @@ export default class GameScene extends Phaser.Scene {
   showFeedback(grade) {
     const { label, color } = GRADES[grade];
     const text = this.add
-      .text(CENTER_X, CHAR_Y - 110, label, {
+      .text(CENTER_X, this.topY + this.cameraTarget - 110, label, {
         fontFamily: "Arial",
         stroke: TEXT_STROKE,
         strokeThickness: 4,
@@ -357,6 +394,7 @@ export default class GameScene extends Phaser.Scene {
 
   onTowerCollapse() {
     this.gameOver = true;
+    this.collapsed = true;
     this.cameras.main.shake(400, 0.015);
     this.tweens.add({
       targets: this.world,
@@ -368,35 +406,48 @@ export default class GameScene extends Phaser.Scene {
     this.time.delayedCall(1000, () => this.finishGame());
   }
 
-  // The hamster came down outside the platform: tapped too early (it is still
-  // on its way) or too late (it has already slid past the centre).
-  // A landing on a block that is past the centre is judged as usual.
-  onMiss(platform) {
-    this.showFeedback(platform.pastCenter() ? "late" : "miss");
-    this.fall(platform.direction);
-  }
-
   // Didn't tap in time: the platform hits the hamster and knocks it off the tower.
   onKnockedOff(platform) {
     this.busy = true;
     this.showFeedback("late");
-    this.fall(platform.direction);
+    this.fall(platform.direction, -180); // a little hop as it gets hit
   }
 
-  fall(direction) {
+  // Tumbles off the tower from wherever it is, keeping its vertical speed.
+  fall(direction, vy) {
     this.gameOver = true;
     if (this.hintText.active) this.hintText.destroy();
+    this.fallState = {
+      vx: direction * FALL_SPEED_X,
+      vy,
+      spin: direction * 320, // deg/s
+      gravity: 2600,
+      done: false,
+    };
+  }
 
-    this.tweens.add({
-      targets: this.hamster,
-      x: this.hamster.x + direction * 120,
-      y: this.hamster.y + HEIGHT,
-      angle: direction * 220,
-      duration: FALL_DURATION,
-      ease: "Cubic.easeIn",
-    });
+  updateFall(dt) {
+    const fall = this.fallState;
+    const hamster = this.hamster;
+    fall.vy += fall.gravity * dt;
+    hamster.x += fall.vx * dt;
+    hamster.y += fall.vy * dt;
+    hamster.angle += fall.spin * dt;
 
-    this.time.delayedCall(FALL_DURATION + 150, () => this.finishGame());
+    if (!fall.done && hamster.y + this.world.y > HEIGHT + 80) {
+      fall.done = true;
+      this.time.delayedCall(150, () => this.finishGame());
+    }
+  }
+
+  // Eases the view and the sky toward their targets every frame, so the
+  // camera moves smoothly even when blocks land in quick succession.
+  updateCamera(delta) {
+    const k = 1 - Math.exp(-delta / CAMERA_SMOOTH_TIME);
+    this.world.y += (this.cameraTarget - this.world.y) * k;
+    if (Math.abs(this.cameraTarget - this.world.y) < 0.05) this.world.y = this.cameraTarget;
+    const climb = this.sky.climb + (this.climbTarget - this.sky.climb) * k;
+    this.sky.setClimb(Math.abs(this.climbTarget - climb) < 0.05 ? this.climbTarget : climb);
   }
 
   finishGame() {
@@ -418,11 +469,21 @@ export default class GameScene extends Phaser.Scene {
 
   update(time, delta) {
     if (!this.nextPlatform) return;
+    const dt = Math.min(delta, 50) / 1000; // a stalled tab doesn't teleport the hamster
     this.nextPlatform.update(delta);
+    if (!this.collapsed) this.updateCamera(delta);
 
-    if (this.gameOver) return; // falls and the collapse animate on their own
+    if (this.fallState) {
+      this.updateFall(dt);
+      return;
+    }
+    if (this.gameOver) return; // the collapse animates on its own
     this.applySway(delta);
 
+    if (this.jumpState) {
+      this.updateJump(dt);
+      return;
+    }
     if (this.airborne || !this.nextPlatform.moving) return;
 
     if (

@@ -1,8 +1,27 @@
-import { WIDTH, HEIGHT, CENTER_X, COLORS } from '../config.js';
+import popupUrl from '../assets/ui/gameover_popup.png';
+import playAgainUrl from '../assets/ui/button_play_again.png';
+import menuUrl from '../assets/ui/button_menu.png';
+import { WIDTH, HEIGHT, CENTER_X } from '../config.js';
+
+// Layout from the art's manifest, in px relative to the popup's top-left
+// corner. The art is drawn 1:1 so the pixels stay crisp.
+const POPUP_W = 392;
+const POPUP_H = 543;
+const PLAY_AGAIN = { x: 52, y: 331 }; // button top-left
+const MENU = { x: 52, y: 412 };
+const SCORE_Y = 228; // text centres
+const BEST_Y = 268;
+const FONT = 'Georgia, "Times New Roman", serif';
 
 export default class ResultScene extends Phaser.Scene {
   constructor() {
     super('Result');
+  }
+
+  static preload(scene) {
+    scene.load.image('gameover_popup', popupUrl);
+    scene.load.image('button_play_again', playAgainUrl);
+    scene.load.image('button_menu', menuUrl);
   }
 
   init(data) {
@@ -12,57 +31,61 @@ export default class ResultScene extends Phaser.Scene {
   }
 
   create() {
-    this.add.rectangle(CENTER_X, HEIGHT / 2, WIDTH, HEIGHT, 0x000000, 0.55);
+    const overlay = this.add.rectangle(CENTER_X, HEIGHT / 2, WIDTH, HEIGHT, 0x211827, 0.65);
 
-    const panel = this.add.rectangle(CENTER_X, HEIGHT / 2, 320, 360, COLORS.backgroundAlt, 1)
-      .setStrokeStyle(3, 0xffffff, 0.15);
+    // the popup and everything on it live in one container, positioned by its top-left
+    const left = Math.round((WIDTH - POPUP_W) / 2);
+    const top = Math.round((HEIGHT - POPUP_H) / 2);
+    const popup = this.add.container(left, top);
+    popup.add(this.add.image(0, 0, 'gameover_popup').setOrigin(0));
 
-    this.add.text(CENTER_X, panel.y - 130, 'Game Over', {
-      fontFamily: 'Arial',
-      fontSize: '32px',
-      color: COLORS.textLight,
+    popup.add(this.add.text(POPUP_W / 2, SCORE_Y, `Score: ${this.score}`, {
+      fontFamily: FONT,
+      fontSize: '33px',
+      color: '#53283B',
       fontStyle: 'bold',
-    }).setOrigin(0.5);
+    }).setOrigin(0.5));
 
-    this.add.text(CENTER_X, panel.y - 60, `Score: ${this.score}`, {
-      fontFamily: 'Arial',
+    popup.add(this.add.text(POPUP_W / 2, BEST_Y, this.isNewBest ? 'New record!' : `Best: ${this.best}`, {
+      fontFamily: FONT,
       fontSize: '26px',
-      color: COLORS.textLight,
-    }).setOrigin(0.5);
+      color: this.isNewBest ? '#D9822B' : '#AA644C',
+      fontStyle: 'bold',
+    }).setOrigin(0.5));
 
-    this.add.text(CENTER_X, panel.y - 20, `Best: ${this.best}`, {
-      fontFamily: 'Arial',
-      fontSize: '22px',
-      color: '#c9b896',
-    }).setOrigin(0.5);
+    popup.add(this.addButton(PLAY_AGAIN, 'button_play_again', () => this.restart()));
+    popup.add(this.addButton(MENU, 'button_menu', () => this.toMenu()));
 
-    if (this.isNewBest) {
-      this.add.text(CENTER_X, panel.y + 20, 'New record!', {
-        fontFamily: 'Arial',
-        fontSize: '20px',
-        color: '#ffd76e',
-        fontStyle: 'bold',
-      }).setOrigin(0.5);
-    }
-
-    this.addButton(panel.y + 90, 'Play Again', COLORS.character, () => this.restart());
-    this.addButton(panel.y + 150, 'Menu', COLORS.backgroundAlt, () => this.toMenu(), true);
+    // dim in, then the popup drops in from a little above
+    overlay.setAlpha(0);
+    popup.setAlpha(0);
+    popup.y = top - 24;
+    this.tweens.add({ targets: overlay, alpha: 1, duration: 200 });
+    this.tweens.add({
+      targets: popup,
+      alpha: 1,
+      y: top,
+      duration: 260,
+      ease: 'Quad.easeOut',
+    });
   }
 
-  addButton(y, label, color, onClick, outlined = false) {
-    const button = this.add.rectangle(CENTER_X, y, 220, 48, color)
-      .setInteractive({ useHandCursor: true });
-    if (outlined) button.setStrokeStyle(2, 0xffffff, 0.4);
-    this.add.text(CENTER_X, y, label, {
-      fontFamily: 'Arial',
-      fontSize: '22px',
-      color: outlined ? COLORS.textLight : '#3a2a1a',
-      fontStyle: 'bold',
-    }).setOrigin(0.5);
-
-    button.on('pointerdown', onClick);
-    button.on('pointerover', () => button.setScale(1.05));
-    button.on('pointerout', () => button.setScale(1));
+  // Pixel-art button: lights up on hover and sinks a pixel or two when pressed.
+  addButton({ x, y }, key, onClick) {
+    const button = this.add.image(x, y, key).setOrigin(0).setInteractive({ useHandCursor: true });
+    button.on('pointerover', () => button.setTint(0xfff3dc));
+    button.on('pointerout', () => {
+      button.clearTint();
+      button.y = y;
+    });
+    button.on('pointerdown', () => {
+      button.y = y + 2;
+    });
+    button.on('pointerup', () => {
+      button.y = y;
+      onClick();
+    });
+    return button;
   }
 
   restart() {

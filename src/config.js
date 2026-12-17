@@ -26,8 +26,9 @@ export const SHRINK_LARGE = 0.5; // −50% width
 
 export const JUMP_HEIGHT = 90; // px above the current tower top
 export const JUMP_DURATION = 660; // ms, whole hop: up + down
-export const FALL_DURATION = 700; // ms, falling off after a miss
-export const CAMERA_FOLLOW_DURATION = 150; // ms, tower scrolls down after each block
+export const FALL_SPEED_X = 170; // px/s, sideways drift when falling off the tower
+export const CAMERA_SMOOTH_TIME = 160; // ms, how softly the view catches up with the tower top
+export const START_GROUND_GAP = 50; // px from the screen bottom to the first block's bottom, on the meadow path
 
 export const BASE_PLATFORM_SPEED = 160; // px/sec, platform flying in from the side
 export const DIFFICULTY_START = 10; // no speed increase before this platform
@@ -35,14 +36,14 @@ export const SPEED_INCREASE_PER_PLATFORM = 0.01; // +1% of base per platform aft
 export const MAX_SPEED_MULTIPLIER = 2.0; // cap at 200% of base
 
 // Landing offset from the platform centre, as a share of half the platform width
-export const PERFECT_ZONE = 0.1; // up to 10% — Perfect
-export const GOOD_ZONE = 0.4; // 11–40% — Good
-export const SAFE_LANDING_ZONE = 0.8; // 41–80% — Bad, beyond — Miss
+export const PERFECT_ZONE = 0.15; // up to 15% — Perfect
+export const GOOD_ZONE = 0.49; // 16–49% — Good
+export const SAFE_LANDING_ZONE = 1; // 50–100% — Bad; beyond the platform edge — Miss
 
 export const MAX_STABILITY = 100;
 export const STABILITY_START_PLATFORM = 5; // stability (and sway) is untouched up to and including this platform
 export const STABILITY_PERFECT_BONUS = 5;
-export const STABILITY_GOOD_PENALTY = 5;
+export const STABILITY_GOOD_PENALTY = 0; // Good keeps stability as it is
 export const STABILITY_BAD_PENALTY = 15;
 export const MAX_SWAY = 36; // px the tower top sways at zero stability; the base stays put
 export const SWAY_BEND_BLOCKS = 12; // how many top blocks bend; lower ones stay still
@@ -59,11 +60,10 @@ export const BG_KEYFRAMES = [
 ];
 export const BG_SPACE_PERIOD = 804; // the picture's top (space) repeats every 804 px
 
-// Platform look by sky zone: a platform gets the skin once the screen's top edge
-// is at or above this row of the sky picture (0 = picture top). Wood below that.
+// Platform look by platform number (1 = first one to jump on). Wood below the first.
 export const PLATFORM_SKIN_ZONES = [
-  { skin: 'space', fromSkyRow: 2300 }, // space comes into view
-  { skin: 'cloud', fromSkyRow: 3650 }, // the floating castles come into view
+  { skin: 'space', fromPlatform: 114 },
+  { skin: 'cloud', fromPlatform: 70 },
 ];
 
 export const MIN_LOADING_TIME = 600; // ms, so the loading screen doesn't just flash
