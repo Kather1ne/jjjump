@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<font>
+  <info face="jjjamp-digits" size="114" />
+  <common lineHeight="114" base="114" scaleW="927" scaleH="118" pages="1" />
+  <pages>
+    <page id="0" file="digits.png" />
+  </pages>
+  <chars count="10">
+    <char id="48" x="2" y="2" width="92" height="108" xoffset="0" yoffset="6" xadvance="92" />
+    <char id="49" x="98" y="2" width="80" height="108" xoffset="0" yoffset="6" xadvance="80" />
+    <char id="50" x="182" y="2" width="86" height="108" xoffset="0" yoffset="6" xadvance="86" />
+    <char id="51" x="272" y="2" width="86" height="108" xoffset="0" yoffset="6" xadvance="86" />
+    <char id="52" x="362" y="2" width="93" height="108" xoffset="0" yoffset="6" xadvance="93" />
+    <char id="53" x="459" y="2" width="88" height="114" xoffset="0" yoffset="0" xadvance="88" />
+    <char id="54" x="551" y="2" width="91" height="114" xoffset="0" yoffset="0" xadvance="91" />
+    <char id="55" x="646" y="2" width="90" height="112" xoffset="0" yoffset="2" xadvance="90" />
+    <char id="56" x="740" y="2" width="91" height="114" xoffset="0" yoffset="0" xadvance="91" />
+    <char id="57" x="835" y="2" width="90" height="113" xoffset="0" yoffset="1" xadvance="90" />
+  </chars>
+</font>

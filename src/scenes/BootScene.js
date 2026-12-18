@@ -6,6 +6,7 @@ import loadingBgUrl from '../assets/ui/loading_bg.webp';
 import progressFillUrl from '../assets/ui/progress_fill.png';
 import Background from '../objects/Background.js';
 import Platform from '../objects/Platform.js';
+import GameScene from './GameScene.js';
 import MenuScene from './MenuScene.js';
 import ResultScene from './ResultScene.js';
 import { COLORS, WIDTH, HEIGHT, CENTER_X, MIN_LOADING_TIME } from '../config.js';
@@ -50,6 +51,7 @@ export default class BootScene extends Phaser.Scene {
     });
     Background.preload(this);
     Platform.preload(this);
+    GameScene.preload(this);
     MenuScene.preload(this);
     ResultScene.preload(this);
   }

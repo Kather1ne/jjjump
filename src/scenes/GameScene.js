@@ -1,6 +1,17 @@
 import Hamster from "../objects/Hamster.js";
 import Platform from "../objects/Platform.js";
 import Background, { skyClimbFor } from "../objects/Background.js";
+import { smoothTextures } from "../ui/artLayout.js";
+import digitsPngUrl from "../assets/font/digits.png";
+import digitsXmlUrl from "../assets/font/digits.xml?url";
+import perfectUrl from "../assets/font/perfect.png";
+import goodUrl from "../assets/font/good.png";
+import badUrl from "../assets/font/bad.png";
+import missUrl from "../assets/font/miss.png";
+import tooLateUrl from "../assets/font/too-late.png";
+import ouchUrl from "../assets/font/ouch.png";
+import jumpedOverUrl from "../assets/font/jumped-over.png";
+import tapToJumpUrl from "../assets/font/tap-to-jump.png";
 import {
   WIDTH,
   HEIGHT,
@@ -41,12 +52,10 @@ import {
   SWAY_BEND_BLOCKS,
   BEST_SCORE_KEY,
   SESSIONS_KEY,
-  COLORS,
 } from "../config.js";
 import { tuning } from "../debug/DebugPanel.js";
 
 const LANDING_PREP_DURATION = 100;
-const TEXT_STROKE = "#2b2130"; // keeps text readable over the bright sky
 const LANDING_HOLD_DURATION = 100;
 const BLOCK_SETTLE_DURATION = 120; // ms, a landed block tilts into the tower's bend
 
@@ -57,22 +66,42 @@ const START_DROP_BLOCKS = Math.max(
   Math.floor((HEIGHT - START_GROUND_GAP - PLATFORM_HEIGHT - CHAR_Y) / PLATFORM_HEIGHT),
 );
 
+// Popup words and score digits are drawn art (src/assets/font, built by
+// scripts/build_font.py): grade -> image file.
 const GRADES = {
-  perfect: { label: "Perfect!", color: "#ffd76e" },
-  good: { label: "Good", color: "#9be27a" },
-  bad: { label: "Bad", color: "#ff9f5a" },
-  miss: { label: "Miss", color: "#ff6b6b" },
-  late: { label: "Too late!", color: "#ff6b6b" },
-  dodged: { label: "Jumped over!", color: "#9be27a" },
-  bitten: { label: "Ouch!", color: "#ff6b6b" },
+  perfect: perfectUrl,
+  good: goodUrl,
+  bad: badUrl,
+  miss: missUrl,
+  late: tooLateUrl,
+  dodged: jumpedOverUrl,
+  bitten: ouchUrl,
 };
+// on-screen sizes match the Arial text these replaced: score 48 px, popups 24 px
+const SCORE_SCALE = 0.33; // digits art is ~114 px tall
+const GRADE_SCALE = 0.21; // capitals in the word art are ~98 px tall
+const HINT_SCALE = 0.3; // hint is 1.5× the old 22 px text
+const gradeKey = (grade) => `grade_${grade}`;
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
     super("Game");
   }
 
+  static preload(scene) {
+    scene.load.bitmapFont("digits", digitsPngUrl, digitsXmlUrl);
+    scene.load.image("tap_to_jump", tapToJumpUrl);
+    Object.entries(GRADES).forEach(([grade, url]) =>
+      scene.load.image(gradeKey(grade), url),
+    );
+  }
+
   create() {
+    smoothTextures(this, [
+      "digits",
+      "tap_to_jump",
+      ...Object.keys(GRADES).map(gradeKey),
+    ]);
     this.sky = new Background(this);
 
     this.score = 0;
@@ -113,25 +142,14 @@ export default class GameScene extends Phaser.Scene {
     this.tower.add(this.hamster);
 
     this.scoreText = this.add
-      .text(WIDTH / 2, 60, "0", {
-        fontFamily: "Arial",
-        stroke: TEXT_STROKE,
-        strokeThickness: 4,
-        fontSize: "48px",
-        color: COLORS.textLight,
-        fontStyle: "bold",
-      })
-      .setOrigin(0.5);
+      .bitmapText(WIDTH / 2, 60, "digits", "0")
+      .setOrigin(0.5)
+      .setLetterSpacing(-6)
+      .setScale(SCORE_SCALE);
 
     this.hintText = this.add
-      .text(WIDTH / 2, HEIGHT / 2 - 120, "Tap to jump", {
-        fontFamily: "Arial",
-        stroke: TEXT_STROKE,
-        strokeThickness: 4,
-        fontSize: "22px",
-        color: COLORS.textLight,
-      })
-      .setOrigin(0.5);
+      .image(WIDTH / 2, HEIGHT / 2 - 120, "tap_to_jump")
+      .setScale(HINT_SCALE);
     this.tweens.add({
       targets: this.hintText,
       alpha: 0.3,
@@ -335,6 +353,14 @@ export default class GameScene extends Phaser.Scene {
     }
 
     this.scoreText.setText(String(this.score));
+    this.tweens.killTweensOf(this.scoreText);
+    this.scoreText.setScale(SCORE_SCALE * 1.2);
+    this.tweens.add({
+      targets: this.scoreText,
+      scale: SCORE_SCALE,
+      duration: 180,
+      ease: "Back.easeOut",
+    });
     this.showFeedback(grade);
 
     // tutorial hint disappears after the first successful jump
@@ -408,24 +434,26 @@ export default class GameScene extends Phaser.Scene {
   }
 
   showFeedback(grade) {
-    const { label, color } = GRADES[grade];
-    const text = this.add
-      .text(CENTER_X, this.topY + this.cameraTarget - 110, label, {
-        fontFamily: "Arial",
-        stroke: TEXT_STROKE,
-        strokeThickness: 4,
-        fontSize: "24px",
-        color,
-        fontStyle: "bold",
-      })
-      .setOrigin(0.5);
+    const y = this.topY + this.cameraTarget - 110;
+    const popup = this.add.image(CENTER_X, y, gradeKey(grade));
+    const scale = GRADE_SCALE; // one scale for all, so descenders don't shrink a word
+
+    // pop in, then float up and fade
+    popup.setScale(scale * 0.4);
     this.tweens.add({
-      targets: text,
-      y: text.y - 40,
+      targets: popup,
+      scale,
+      duration: 160,
+      ease: "Back.easeOut",
+    });
+    this.tweens.add({
+      targets: popup,
+      y: y - 40,
       alpha: 0,
-      duration: 800,
-      ease: "Sine.easeOut",
-      onComplete: () => text.destroy(),
+      delay: 250,
+      duration: 650,
+      ease: "Sine.easeIn",
+      onComplete: () => popup.destroy(),
     });
   }
 
