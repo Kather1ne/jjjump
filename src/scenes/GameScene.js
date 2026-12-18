@@ -14,6 +14,14 @@ import {
   SHRINK_SMALL,
   SHRINK_LARGE_AFTER,
   SHRINK_LARGE,
+  NARROW_SLOW_START,
+  NARROW_SLOW_FIRST,
+  NARROW_SLOW_STEP,
+  EVIL_HIT_WIDTH,
+  EVIL_HIT_HEIGHT,
+  HAMSTER_BODY_HALF_W,
+  EVIL_SPEED_MULTIPLIER,
+  EVIL_MAX_SPEED,
   PLATFORM_SKIN_ZONES,
   FALL_SPEED_X,
   CAMERA_SMOOTH_TIME,
@@ -55,6 +63,8 @@ const GRADES = {
   bad: { label: "Bad", color: "#ff9f5a" },
   miss: { label: "Miss", color: "#ff6b6b" },
   late: { label: "Too late!", color: "#ff6b6b" },
+  dodged: { label: "Jumped over!", color: "#9be27a" },
+  bitten: { label: "Ouch!", color: "#ff6b6b" },
 };
 
 export default class GameScene extends Phaser.Scene {
@@ -86,6 +96,9 @@ export default class GameScene extends Phaser.Scene {
     this.climbTarget = 0;
     this.collapsed = false;
     this.jumpState = null; // set while the hamster is in the air after a tap
+    this.passingEvils = []; // dodged evil platforms still sliding off-screen
+    this.narrowSlots = 0; // narrow slots so far, to alternate narrow/evil
+    this.slowNarrows = 0; // narrow platforms since NARROW_SLOW_START, each one faster
     this.fallState = null; // set while the hamster tumbles off the tower
     this.tower = this.add.container(0, 0);
     this.world.add(this.tower);
@@ -188,13 +201,30 @@ export default class GameScene extends Phaser.Scene {
 
   spawnNextPlatform() {
     const number = this.score + 1;
+    let width = this.platformWidthFor(number);
+    // narrow slots alternate: narrow, evil, narrow, evil… (evil is always 64 px)
+    let evil = false;
+    let speed = this.currentSpeed();
+    if (width < PLATFORM_WIDTH) {
+      evil = this.narrowSlots % 2 === 1;
+      this.narrowSlots += 1;
+      if (evil) {
+        width = Math.round(PLATFORM_WIDTH * (1 - SHRINK_LARGE));
+        speed = Math.min(speed * EVIL_SPEED_MULTIPLIER, EVIL_MAX_SPEED);
+      } else if (number >= NARROW_SLOW_START) {
+        // 70%, 80%, 90%, then the usual speed
+        const share = NARROW_SLOW_FIRST + NARROW_SLOW_STEP * this.slowNarrows;
+        speed *= Math.min(1, share);
+        this.slowNarrows += 1;
+      }
+    }
     this.nextPlatform = new Platform(
       this,
       this.topY - PLATFORM_HEIGHT,
-      this.currentSpeed(),
+      speed,
       null,
-      this.platformWidthFor(number),
-      this.platformSkinFor(number),
+      width,
+      evil ? "evil" : this.platformSkinFor(number),
     );
     // in the tower, just under the hamster: drawn over the blocks below it
     this.tower.addAt(this.nextPlatform, this.tower.getIndex(this.hamster));
@@ -231,6 +261,12 @@ export default class GameScene extends Phaser.Scene {
     jump.vy += jump.gravity * dt;
     hamster.y += jump.vy * dt;
 
+    if (this.nextPlatform.evil && this.evilHits(this.nextPlatform)) {
+      this.endJump();
+      this.onBitten(this.nextPlatform, jump.vy);
+      return;
+    }
+
     // brace for landing a moment before touching down
     const prep = LANDING_PREP_DURATION / 1000;
     const target = jump.passedBlock ? jump.standY : jump.blockY;
@@ -242,6 +278,7 @@ export default class GameScene extends Phaser.Scene {
     if (!jump.passedBlock && jump.vy > 0 && hamster.y >= jump.blockY) {
       jump.passedBlock = true;
       const platform = this.nextPlatform;
+      if (platform.evil) return; // never landed on: the hamster comes back down to the tower
       const offset = platform.offsetRatio(this.hamsterWorldX());
 
       if (offset <= SAFE_LANDING_ZONE) {
@@ -406,6 +443,32 @@ export default class GameScene extends Phaser.Scene {
     this.time.delayedCall(1000, () => this.finishGame());
   }
 
+  // Evil platform: does it touch the hamster? Only its core hurts (EVIL_HIT_*),
+  // and only while the hamster's feet are lower than that core's top.
+  evilHits(platform) {
+    const standY = this.topY - tuning.hamsterOffsetY;
+    const reach = (platform.width / 2) * EVIL_HIT_WIDTH + HAMSTER_BODY_HALF_W;
+    return (
+      Math.abs(platform.x - this.hamsterWorldX()) <= reach &&
+      standY - this.hamster.y < platform.artHeight * EVIL_HIT_HEIGHT
+    );
+  }
+
+  // The evil platform has slid past a hamster standing on the tower: dodged.
+  // It keeps going off-screen while the next platform flies in.
+  onEvilDodged(platform) {
+    this.showFeedback("dodged");
+    this.passingEvils.push(platform);
+    this.spawnNextPlatform();
+  }
+
+  // Touched the evil platform: knocked off the tower.
+  onBitten(platform, vy) {
+    this.busy = true;
+    this.showFeedback("bitten");
+    this.fall(platform.direction, vy);
+  }
+
   // Didn't tap in time: the platform hits the hamster and knocks it off the tower.
   onKnockedOff(platform) {
     this.busy = true;
@@ -471,6 +534,12 @@ export default class GameScene extends Phaser.Scene {
     if (!this.nextPlatform) return;
     const dt = Math.min(delta, 50) / 1000; // a stalled tab doesn't teleport the hamster
     this.nextPlatform.update(delta);
+    this.passingEvils = this.passingEvils.filter((evil) => {
+      evil.update(delta);
+      if (Math.abs(evil.x - CENTER_X) < WIDTH) return true;
+      evil.destroy();
+      return false;
+    });
     if (!this.collapsed) this.updateCamera(delta);
 
     if (this.fallState) {
@@ -485,6 +554,19 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
     if (this.airborne || !this.nextPlatform.moving) return;
+
+    const platform = this.nextPlatform;
+    if (platform.evil) {
+      if (this.evilHits(platform)) {
+        this.onBitten(platform, -180); // a little hop as it gets hit
+      } else if (
+        platform.pastCenter() &&
+        Math.abs(platform.x - this.hamsterWorldX()) > platform.width / 2 + HAMSTER_BODY_HALF_W
+      ) {
+        this.onEvilDodged(platform);
+      }
+      return;
+    }
 
     if (
       this.nextPlatform.touches(

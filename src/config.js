@@ -23,6 +23,24 @@ export const SHRINK_MIN_GAP = 5;
 export const SHRINK_SMALL = 0.33; // −33% width
 export const SHRINK_LARGE_AFTER = 40; // platforms after this number shrink by SHRINK_LARGE
 export const SHRINK_LARGE = 0.5; // −50% width
+// Narrow platforms from NARROW_SLOW_START on fly slower: the first at 70% of the
+// usual speed, each next one 10% faster, up to (never above) the usual speed.
+export const NARROW_SLOW_START = 30;
+export const NARROW_SLOW_FIRST = 0.7;
+export const NARROW_SLOW_STEP = 0.1;
+
+// Evil platform: from SHRINK_START on, the narrow slots alternate — narrow, evil,
+// narrow, evil… The evil one is always 64 px (the narrowest width), even where
+// narrow platforms are still 86 px.
+// The hamster must jump over it; touching it knocks the hamster off.
+// Its deadly part is smaller than the art, so a well-timed hop always clears it:
+export const EVIL_HIT_WIDTH = 0.75; // share of its half-width that hurts
+export const EVIL_HIT_HEIGHT = 0.6; // share of its art height that hurts
+export const HAMSTER_BODY_HALF_W = 16; // px, half of the hamster's body for this check
+// It flies faster than a platform: a slow one would still be under the hamster when
+// it comes down. ×1.6 leaves a ~400 ms tap window; capped so it stays readable.
+export const EVIL_SPEED_MULTIPLIER = 1.6;
+export const EVIL_MAX_SPEED = 420; // px/s
 
 export const JUMP_HEIGHT = 90; // px above the current tower top
 export const JUMP_DURATION = 660; // ms, whole hop: up + down
