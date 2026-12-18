@@ -49,21 +49,22 @@ export const MAX_SWAY = 36; // px the tower top sways at zero stability; the bas
 export const SWAY_BEND_BLOCKS = 12; // how many top blocks bend; lower ones stay still
 
 // Sky background (src/assets/background): how far it has scrolled up, in px,
-// at a given tower height in blocks. The first leg moves with the tower
-// (1 block = PLATFORM_HEIGHT px) so the tower stays planted on the meadow;
-// after that the sky climbs faster, so the zones go by within a real run:
-// meadow → sky → clouds (~40) → sky castle (~100) → space (~120), which then loops.
+// against the number of blocks the view has climbed (the view starts moving once
+// the tower top reaches CHAR_Y, ~8 blocks in). The first leg moves with the tower
+// (1 block = PLATFORM_HEIGHT px) until its base leaves the screen, so it stays
+// planted on the meadow; after that the sky climbs at one steady, gentle pace
+// (~65 px per block): clouds by platform 30, the sunset sky by 50, and space at
+// the picture's top by 60, where the sky stops moving.
 export const BG_KEYFRAMES = [
   [0, 0],
-  [12, 12 * PLATFORM_HEIGHT],
-  [120, 7000],
+  [4, 4 * PLATFORM_HEIGHT],
+  [52, 3200], // platform 60: the picture's top; the pace carries on past it
 ];
-export const BG_SPACE_PERIOD = 804; // the picture's top (space) repeats every 804 px
 
 // Platform look by platform number (1 = first one to jump on). Wood below the first.
 export const PLATFORM_SKIN_ZONES = [
-  { skin: 'space', fromPlatform: 114 },
-  { skin: 'cloud', fromPlatform: 70 },
+  { skin: 'space', fromPlatform: 50 },
+  { skin: 'cloud', fromPlatform: 30 },
 ];
 
 export const MIN_LOADING_TIME = 600; // ms, so the loading screen doesn't just flash

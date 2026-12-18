@@ -1,4 +1,7 @@
-import hamsterSpriteUrl from '../objects/assets/hamster-pose-set-transparent.png';
+// 3 poses, pre-shrunk from 724 px to 72 px frames (the on-screen size) by
+// averaging, so the hamster is drawn 1:1. Shrinking 10× on the fly with the
+// pixel-art filter skipped pixels and left a ragged outline with white specks.
+import hamsterSpriteUrl from '../objects/assets/hamster-pose-set-72.png';
 import loadingBgUrl from '../assets/ui/loading_bg.webp';
 import progressFillUrl from '../assets/ui/progress_fill.png';
 import Background from '../objects/Background.js';
@@ -42,8 +45,8 @@ export default class BootScene extends Phaser.Scene {
     });
 
     this.load.spritesheet('hamster', hamsterSpriteUrl, {
-      frameWidth: 724,
-      frameHeight: 724,
+      frameWidth: 72,
+      frameHeight: 72,
     });
     Background.preload(this);
     Platform.preload(this);

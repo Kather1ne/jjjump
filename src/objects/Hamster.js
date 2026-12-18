@@ -10,8 +10,7 @@ export default class Hamster extends Phaser.GameObjects.Container {
 
     this.sprite = scene.add.sprite(0, 0, 'hamster', FRAME.STAND);
 
-    // Каждый исходный кадр — 724×724.
-    // На экране отображаем его размером 96×96.
+    // Кадр 72×72, на экране тоже 72×72 — пиксель в пиксель.
     this.sprite.setDisplaySize(72, 72);
 
     // Размер персонажа для игровой логики.
