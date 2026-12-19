@@ -5,6 +5,7 @@ Outputs (next to the source):
   perfect.png, good.png, bad.png, miss.png, too-late.png, ouch.png,
   jumped-over.png - popups, typeset from alphabet/ letters in the game's colours
   tap-to-jump.png - tutorial hint, in the letters' own cream
+  tutor-narrow.png, tutor-evil.png - two-line tutorial hints
 
 Run: python scripts/build_font.py
 """
@@ -159,7 +160,7 @@ def letter(ch):
     return Image.open(ALPHA / folder / f"{ch}.png").convert("RGBA")
 
 
-def typeset(text, color):
+def typeset(text, color, crop=True):
     glyphs = []  # letter images cropped to their visible width
     for ch in text:
         if ch == " ":
@@ -182,6 +183,19 @@ def typeset(text, color):
         x += g.width - OVERLAP
     # fills on top of all outlines, so neighbours merge into one shape
     canvas.alpha_composite(fills)
+    return canvas.crop(canvas.getbbox()) if crop else canvas
+
+
+LINE_STEP = 236  # baseline to baseline: a capital's height plus a gap
+
+
+def typeset_lines(lines):
+    """Several (text, color) lines, centred one under another."""
+    rows = [typeset(text, color, crop=False) for text, color in lines]
+    width = max(r.width for r in rows)
+    canvas = Image.new("RGBA", (width, LINE_STEP * (len(rows) - 1) + 270))
+    for i, r in enumerate(rows):
+        canvas.alpha_composite(r, ((width - r.width) // 2, i * LINE_STEP))
     return canvas.crop(canvas.getbbox())
 
 
@@ -196,4 +210,11 @@ for name, text, color in [
     ("tap-to-jump", "Tap to jump", CREAM),
 ]:
     scaled(typeset(text, color)).save(DIR / f"{name}.png", optimize=True)
+    print(name, Image.open(DIR / f"{name}.png").size)
+
+for name, lines in [
+    ("tutor-narrow", [("Tiny one!", GOLD), ("Land in the middle", CREAM)]),
+    ("tutor-evil", [("Careful!", CORAL), ("Jump over it", CREAM)]),
+]:
+    scaled(typeset_lines(lines)).save(DIR / f"{name}.png", optimize=True)
     print(name, Image.open(DIR / f"{name}.png").size)

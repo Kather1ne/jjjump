@@ -1,10 +1,19 @@
 import handUrl from '../assets/tutorial/hand.png';
 import tapEffectUrl from '../assets/tutorial/tap_effect.png';
+import narrowHintUrl from '../assets/font/tutor-narrow.png';
+import evilHintUrl from '../assets/font/tutor-evil.png';
 import { WIDTH, HEIGHT, CENTER_X } from '../config.js';
 
-// First-jump tutorial: when the first platform is at the perfect moment to jump,
-// the game freezes, a 70% fader dims everything but the hamster and that
-// platform, and "Tap to jump" shows with a tapping hand. The tap resumes the game.
+// Jump tutorial: when a platform is at the perfect moment to jump, the game
+// freezes, a fader dims everything but the hamster and that platform, and a hint
+// shows with a tapping hand. The tap resumes the game. One per kind of platform:
+// the first one, the first narrow one and the first evil one; only the hint differs
+// (drawn text from scripts/build_font.py).
+export const TUTORIAL_HINTS = {
+  first: 'tap_to_jump', // "Tap to jump", loaded by GameScene
+  narrow: 'tutor_narrow', // "Tiny one! / Land in the middle"
+  evil: 'tutor_evil', // "Careful! / Jump over it"
+};
 //
 // hand.png and tap_effect.png share one canvas (cropped from the 1024 px sources
 // in ./source and box-averaged down to 83 × 91, the on-screen size), so with the
@@ -27,12 +36,14 @@ export default class JumpTutorial {
   static preload(scene) {
     scene.load.image('tutor_hand', handUrl);
     scene.load.image('tutor_tap', tapEffectUrl);
+    scene.load.image(TUTORIAL_HINTS.narrow, narrowHintUrl);
+    scene.load.image(TUTORIAL_HINTS.evil, evilHintUrl);
   }
 
   // container: where the fader goes (the tower), drawn just under `lifted`, the
   // objects that stay bright. The fader is placed in that container's local
   // space so that it covers the whole screen.
-  constructor(scene, { container, lifted, screenOffsetY }) {
+  constructor(scene, { hint, container, lifted, screenOffsetY }) {
     this.scene = scene;
 
     const firstLifted = Math.min(...lifted.map((obj) => container.getIndex(obj)));
@@ -42,7 +53,7 @@ export default class JumpTutorial {
     container.addAt(this.fader, firstLifted);
     scene.tweens.add({ targets: this.fader, alpha: FADER_ALPHA, duration: FADE_IN });
 
-    this.hint = scene.add.image(WIDTH / 2, HINT_Y, 'tap_to_jump').setScale(HINT_SCALE).setAlpha(0);
+    this.hint = scene.add.image(WIDTH / 2, HINT_Y, hint).setScale(HINT_SCALE).setAlpha(0);
     scene.tweens.add({
       targets: this.hint,
       alpha: 1,
