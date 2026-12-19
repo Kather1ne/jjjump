@@ -54,6 +54,7 @@ import {
   SESSIONS_KEY,
 } from "../config.js";
 import { tuning } from "../debug/DebugPanel.js";
+import JumpTutorial, { FADER_ALPHA } from "../tutorial/JumpTutorial.js";
 
 const LANDING_PREP_DURATION = 100;
 const LANDING_HOLD_DURATION = 100;
@@ -80,7 +81,6 @@ const GRADES = {
 // on-screen sizes match the Arial text these replaced: score 48 px, popups 24 px
 const SCORE_SCALE = 0.33; // digits art is ~114 px tall
 const GRADE_SCALE = 0.21; // capitals in the word art are ~98 px tall
-const HINT_SCALE = 0.3; // hint is 1.5× the old 22 px text
 const gradeKey = (grade) => `grade_${grade}`;
 
 export default class GameScene extends Phaser.Scene {
@@ -94,6 +94,7 @@ export default class GameScene extends Phaser.Scene {
     Object.entries(GRADES).forEach(([grade, url]) =>
       scene.load.image(gradeKey(grade), url),
     );
+    JumpTutorial.preload(scene);
   }
 
   create() {
@@ -147,16 +148,10 @@ export default class GameScene extends Phaser.Scene {
       .setLetterSpacing(-6)
       .setScale(SCORE_SCALE);
 
-    this.hintText = this.add
-      .image(WIDTH / 2, HEIGHT / 2 - 120, "tap_to_jump")
-      .setScale(HINT_SCALE);
-    this.tweens.add({
-      targets: this.hintText,
-      alpha: 0.3,
-      duration: 650,
-      yoyo: true,
-      repeat: -1,
-    });
+    // first jump is taught: the game pauses at the perfect moment (see
+    // checkTutorial) and the tap resumes it — unless the player taps before that
+    this.tutorialStage = "waiting"; // → "paused" → "done"
+    this.tutorial = null;
 
     this.spawnNextPlatform();
 
@@ -255,6 +250,10 @@ export default class GameScene extends Phaser.Scene {
   // tower top and may jump again.
   handleTap() {
     if (this.busy || this.gameOver) return;
+    // a tap before the tutorial's moment means the player needs no tutorial
+    if (this.tutorialStage === "waiting") this.tutorialStage = "done";
+    const tutorialJump = this.tutorialStage === "paused";
+    if (tutorialJump) this.endTutorial();
     this.busy = true;
     this.airborne = true;
 
@@ -269,6 +268,7 @@ export default class GameScene extends Phaser.Scene {
       blockY: this.hamster.y - PLATFORM_HEIGHT,
       passedBlock: false,
       landPose: false,
+      tutorial: tutorialJump, // always lands dead centre
     };
     this.hamster.jump();
   }
@@ -297,6 +297,7 @@ export default class GameScene extends Phaser.Scene {
       jump.passedBlock = true;
       const platform = this.nextPlatform;
       if (platform.evil) return; // never landed on: the hamster comes back down to the tower
+      if (jump.tutorial) platform.x = this.hamsterWorldX(); // absorbs frame-timing drift
       const offset = platform.offsetRatio(this.hamsterWorldX());
 
       if (offset <= SAFE_LANDING_ZONE) {
@@ -362,9 +363,6 @@ export default class GameScene extends Phaser.Scene {
       ease: "Back.easeOut",
     });
     this.showFeedback(grade);
-
-    // tutorial hint disappears after the first successful jump
-    if (this.hintText.active) this.hintText.destroy();
 
     if (this.stability <= 0) {
       this.stability = 0;
@@ -507,7 +505,6 @@ export default class GameScene extends Phaser.Scene {
   // Tumbles off the tower from wherever it is, keeping its vertical speed.
   fall(direction, vy) {
     this.gameOver = true;
-    if (this.hintText.active) this.hintText.destroy();
     this.fallState = {
       vx: direction * FALL_SPEED_X,
       vy,
@@ -558,8 +555,35 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
+  // Pauses the game once the first platform is exactly one jump away from the
+  // tower centre: a tap right now lands it dead centre.
+  checkTutorial() {
+    const platform = this.nextPlatform;
+    const lead = platform.speed * (tuning.jumpDuration / 1000);
+    const toCenter = (CENTER_X - platform.x) * platform.direction;
+    if (toCenter > lead) return false;
+
+    platform.x = CENTER_X - platform.direction * lead;
+    this.tutorialStage = "paused";
+    this.scoreText.setAlpha(1 - FADER_ALPHA); // dimmed like everything under the fader
+    this.tutorial = new JumpTutorial(this, {
+      container: this.tower,
+      lifted: [platform, this.hamster],
+      screenOffsetY: this.world.y,
+    });
+    return true;
+  }
+
+  endTutorial() {
+    this.tutorialStage = "done";
+    this.tutorial.destroy();
+    this.tutorial = null;
+    this.scoreText.setAlpha(1);
+  }
+
   update(time, delta) {
     if (!this.nextPlatform) return;
+    if (this.tutorialStage === "paused") return; // frozen until the tap
     const dt = Math.min(delta, 50) / 1000; // a stalled tab doesn't teleport the hamster
     this.nextPlatform.update(delta);
     this.passingEvils = this.passingEvils.filter((evil) => {
@@ -582,6 +606,7 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
     if (this.airborne || !this.nextPlatform.moving) return;
+    if (this.tutorialStage === "waiting" && this.checkTutorial()) return;
 
     const platform = this.nextPlatform;
     if (platform.evil) {
