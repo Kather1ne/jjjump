@@ -23,9 +23,10 @@ import {
   SHRINK_WINDOW,
   SHRINK_MIN_GAP,
   SHRINK_SMALL,
-  SHRINK_LARGE_AFTER,
+  SHRINK_FIXED_SLOTS,
   SHRINK_LARGE,
-  NARROW_SLOW_START,
+  SHRINK_LARGE_FROM,
+  NARROW_SLOW_FROM,
   NARROW_SLOW_FIRST,
   NARROW_SLOW_STEP,
   EVIL_HIT_WIDTH,
@@ -116,8 +117,8 @@ export default class GameScene extends Phaser.Scene {
     this.swayPhase = 0;
     this.swayOffset = 0; // target x shift of the top block, swings with the sway
     this.swayShift = 0; // actual x shift of the top block in the bent tower
-    this.lastShrinkAt = -Infinity; // number of the last narrow platform
-    this.nextShrinkAt = this.pickShrinkAt(SHRINK_START);
+    this.lastShrinkAt = -Infinity; // number of the last special platform
+    this.nextShrinkAt = SHRINK_START; // the first special ones are fixed, see config
 
     // world scrolls down as the tower grows; tower holds landed blocks + hamster.
     // The tower stands on the meadow at the bottom of the sky picture.
@@ -127,8 +128,8 @@ export default class GameScene extends Phaser.Scene {
     this.collapsed = false;
     this.jumpState = null; // set while the hamster is in the air after a tap
     this.passingEvils = []; // dodged evil platforms still sliding off-screen
-    this.narrowSlots = 0; // narrow slots so far, to alternate narrow/evil
-    this.slowNarrows = 0; // narrow platforms since NARROW_SLOW_START, each one faster
+    this.narrowSlots = 0; // special slots so far, to alternate narrow/evil
+    this.narrowCount = 0; // narrow (not evil) platforms so far
     this.fallState = null; // set while the hamster tumbles off the tower
     this.tower = this.add.container(0, 0);
     this.world.add(this.tower);
@@ -188,7 +189,7 @@ export default class GameScene extends Phaser.Scene {
     return CENTER_X;
   }
 
-  // Random narrow platform inside the window that starts at windowStart,
+  // Random special platform inside the window that starts at windowStart,
   // at least SHRINK_MIN_GAP after the previous one.
   pickShrinkAt(windowStart) {
     const min = Math.max(windowStart, this.lastShrinkAt + SHRINK_MIN_GAP);
@@ -196,18 +197,19 @@ export default class GameScene extends Phaser.Scene {
     return Phaser.Math.Between(min, max);
   }
 
-  // Width for the platform with the given number (1 = first one to jump on).
-  platformWidthFor(number) {
-    if (number !== this.nextShrinkAt) return PLATFORM_WIDTH;
+  // Is the platform with the given number (1 = first one to jump on) special?
+  // If so, schedules the next special one: at the start of the next window while
+  // the fixed (tutorial) slots last, then anywhere in it.
+  isSpecialSlot(number) {
+    if (number !== this.nextShrinkAt) return false;
 
     this.lastShrinkAt = number;
     const windowStart =
       SHRINK_START +
       (Math.floor((number - SHRINK_START) / SHRINK_WINDOW) + 1) * SHRINK_WINDOW;
-    this.nextShrinkAt = this.pickShrinkAt(windowStart);
-
-    const shrink = number > SHRINK_LARGE_AFTER ? SHRINK_LARGE : SHRINK_SMALL;
-    return Math.round(PLATFORM_WIDTH * (1 - shrink));
+    this.nextShrinkAt =
+      this.narrowSlots + 1 < SHRINK_FIXED_SLOTS ? windowStart : this.pickShrinkAt(windowStart);
+    return true;
   }
 
   platformSkinFor(number) {
@@ -217,21 +219,25 @@ export default class GameScene extends Phaser.Scene {
 
   spawnNextPlatform() {
     const number = this.score + 1;
-    let width = this.platformWidthFor(number);
-    // narrow slots alternate: narrow, evil, narrow, evil… (evil is always 64 px)
+    let width = PLATFORM_WIDTH;
     let evil = false;
     let speed = this.currentSpeed();
-    if (width < PLATFORM_WIDTH) {
+    if (this.isSpecialSlot(number)) {
+      // special slots alternate: narrow, evil, narrow, evil… (evil is always 64 px)
       evil = this.narrowSlots % 2 === 1;
       this.narrowSlots += 1;
       if (evil) {
         width = Math.round(PLATFORM_WIDTH * (1 - SHRINK_LARGE));
         speed = Math.min(speed * EVIL_SPEED_MULTIPLIER, EVIL_MAX_SPEED);
-      } else if (number >= NARROW_SLOW_START) {
-        // 70%, 80%, 90%, then the usual speed
-        const share = NARROW_SLOW_FIRST + NARROW_SLOW_STEP * this.slowNarrows;
-        speed *= Math.min(1, share);
-        this.slowNarrows += 1;
+      } else {
+        this.narrowCount += 1;
+        const shrink = this.narrowCount >= SHRINK_LARGE_FROM ? SHRINK_LARGE : SHRINK_SMALL;
+        width = Math.round(PLATFORM_WIDTH * (1 - shrink));
+        if (this.narrowCount >= NARROW_SLOW_FROM) {
+          // 70%, 80%, 90%, then the usual speed
+          const share = NARROW_SLOW_FIRST + NARROW_SLOW_STEP * (this.narrowCount - NARROW_SLOW_FROM);
+          speed *= Math.min(1, share);
+        }
       }
     }
     this.nextPlatform = new Platform(

@@ -15,17 +15,22 @@ export const CHAR_Y = Math.round(HEIGHT * 0.7); // fixed screen row where the to
 export const PLATFORM_WIDTH = 128; // matches the platform art 1:1
 export const PLATFORM_HEIGHT = 21; // blocks stack directly on top of each other
 
-// Narrow platforms: from SHRINK_START on, one random platform in every SHRINK_WINDOW
-// (20–29, 30–39, …) is narrower, but never closer than SHRINK_MIN_GAP to the previous one.
-export const SHRINK_START = 20; // first platform number that can be narrow (inclusive)
-export const SHRINK_WINDOW = 10;
+// Special platforms: from SHRINK_START on, one platform in every SHRINK_WINDOW
+// (10–16, 17–23, 24–30, …) is special, but never closer than SHRINK_MIN_GAP to the
+// previous one. They alternate narrow, evil, narrow, evil… (see below).
+// The first SHRINK_FIXED_SLOTS of them sit at the start of their window, as they
+// carry the tutorials: the first narrow one is platform 10, the first evil one 17.
+// Later ones are random within their window.
+export const SHRINK_START = 10;
+export const SHRINK_WINDOW = 7;
 export const SHRINK_MIN_GAP = 5;
+export const SHRINK_FIXED_SLOTS = 2;
 export const SHRINK_SMALL = 0.33; // −33% width
-export const SHRINK_LARGE_AFTER = 40; // platforms after this number shrink by SHRINK_LARGE
 export const SHRINK_LARGE = 0.5; // −50% width
-// Narrow platforms from NARROW_SLOW_START on fly slower: the first at 70% of the
-// usual speed, each next one 10% faster, up to (never above) the usual speed.
-export const NARROW_SLOW_START = 30;
+export const SHRINK_LARGE_FROM = 3; // the 3rd narrow platform and on shrink by SHRINK_LARGE
+// Narrow platforms from the NARROW_SLOW_FROM-th one on fly slower: that one at 70%
+// of the usual speed, each next one 10% faster, up to (never above) the usual speed.
+export const NARROW_SLOW_FROM = 2;
 export const NARROW_SLOW_FIRST = 0.7;
 export const NARROW_SLOW_STEP = 0.1;
 
