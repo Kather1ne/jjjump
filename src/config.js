@@ -95,6 +95,14 @@ export const MIN_LOADING_TIME = 600; // ms, so the loading screen doesn't just f
 export const BEST_SCORE_KEY = 'jjjamp_best_score';
 export const SESSIONS_KEY = 'jjjamp_sessions';
 
+// Lives: a lost game costs one; they come back one at a time, every LIFE_REGEN_MS,
+// up to MAX_LIVES. With none left the game can't be started. Unlimited lives for a
+// while (INFINITE_LIVES_STEP per grant) is a future reward; for now only cheats give it.
+export const MAX_LIVES = 10;
+export const LIFE_REGEN_MS = 10 * 60 * 1000;
+export const INFINITE_LIVES_STEP = 60 * 60 * 1000;
+export const LIVES_KEY = 'jjjamp_lives';
+
 export const COLORS = {
   background: 0x2b2130,
   backgroundAlt: 0x372a42,

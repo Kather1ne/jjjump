@@ -2,6 +2,8 @@ import popupUrl from '../assets/ui/gameover_popup.png';
 import playAgainUrl from '../assets/ui/button_play_again.png';
 import menuUrl from '../assets/ui/button_menu.png';
 import { WIDTH, HEIGHT, CENTER_X } from '../config.js';
+import { canPlay } from '../lives/lives.js';
+import LivesBadge, { LIVES_BADGE } from '../ui/LivesBadge.js';
 
 // Layout from the art's manifest, in px relative to the popup's top-left
 // corner. The art is drawn 1:1 so the pixels stay crisp.
@@ -32,6 +34,9 @@ export default class ResultScene extends Phaser.Scene {
 
   create() {
     const overlay = this.add.rectangle(CENTER_X, HEIGHT / 2, WIDTH, HEIGHT, 0x211827, 0.65);
+
+    // lives stay lit above the dimming, level with the popup, timer included
+    new LivesBadge(this, LIVES_BADGE.x, LIVES_BADGE.y, { scale: LIVES_BADGE.scale });
 
     // the popup and everything on it live in one container, positioned by its top-left
     const left = Math.round((WIDTH - POPUP_W) / 2);
@@ -88,7 +93,12 @@ export default class ResultScene extends Phaser.Scene {
     return button;
   }
 
+  // No lives: the "Out of lives" window opens over this popup instead.
   restart() {
+    if (!canPlay()) {
+      this.scene.launch('NoLives');
+      return;
+    }
     this.scene.get('Game').scene.restart();
     this.scene.stop();
   }

@@ -4,6 +4,8 @@ import BootScene from './scenes/BootScene.js';
 import MenuScene from './scenes/MenuScene.js';
 import GameScene from './scenes/GameScene.js';
 import ResultScene from './scenes/ResultScene.js';
+import NoLivesScene from './scenes/NoLivesScene.js';
+import CheatsScene from './scenes/CheatsScene.js';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -17,7 +19,8 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene, MenuScene, GameScene, ResultScene],
+  // later in the list = drawn on top; Cheats stays over everything
+  scene: [BootScene, MenuScene, GameScene, ResultScene, NoLivesScene, CheatsScene],
 });
 
 if (import.meta.env.DEV) {

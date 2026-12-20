@@ -4,6 +4,8 @@ import emotionUrl from '../assets/ui/menu_hamster_emotion.png';
 import startUrl from '../assets/ui/button_start.png';
 import { COLORS, WIDTH, HEIGHT, CENTER_X, BEST_SCORE_KEY, SESSIONS_KEY } from '../config.js';
 import { fitArt, smoothTextures } from '../ui/artLayout.js';
+import LivesBadge from '../ui/LivesBadge.js';
+import { canPlay } from '../lives/lives.js';
 
 // Menu art: source picture 884 × 1779; its 477 × 839 window is rows 112–1667.
 // The wooden frame (x 65–815) must stay whole.
@@ -15,6 +17,7 @@ const START = { x: 174, y: 1128 };
 const BEST = { y: 944, size: 61, color: '#5B2C2B' };
 const PLAYED = { y: 1007, size: 43, color: '#82513D' };
 const FONT = 'Georgia, "Times New Roman", serif';
+const LIVES_Y = 34; // lives badge centre, game px from the top
 const TEXTURES = ['menu_bg', 'menu_hamster', 'menu_hamster_emotion', 'button_start'];
 
 export default class MenuScene extends Phaser.Scene {
@@ -62,7 +65,15 @@ export default class MenuScene extends Phaser.Scene {
     this.addText(art, BEST, `Best: ${best}`);
     this.addText(art, PLAYED, `Games played: ${sessions}`);
 
-    this.addButton(art, START, 'button_start', () => this.scene.start('Game'));
+    new LivesBadge(this, CENTER_X, LIVES_Y, { align: 'center' });
+
+    this.addButton(art, START, 'button_start', () => this.startGame());
+  }
+
+  // No lives: the "Out of lives" window instead of a game.
+  startGame() {
+    if (canPlay()) this.scene.start('Game');
+    else this.scene.launch('NoLives');
   }
 
   addText(art, { y, size, color }, label) {

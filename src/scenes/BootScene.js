@@ -9,6 +9,8 @@ import Platform from '../objects/Platform.js';
 import GameScene from './GameScene.js';
 import MenuScene from './MenuScene.js';
 import ResultScene from './ResultScene.js';
+import LivesBadge from '../ui/LivesBadge.js';
+import NoLivesScene from './NoLivesScene.js';
 import { COLORS, WIDTH, HEIGHT, CENTER_X, MIN_LOADING_TIME } from '../config.js';
 import { fitArt, smoothTextures } from '../ui/artLayout.js';
 
@@ -54,9 +56,14 @@ export default class BootScene extends Phaser.Scene {
     GameScene.preload(this);
     MenuScene.preload(this);
     ResultScene.preload(this);
+    LivesBadge.preload(this);
+    NoLivesScene.preload(this);
   }
 
   create() {
-    this.time.delayedCall(MIN_LOADING_TIME, () => this.scene.start('Menu'));
+    this.time.delayedCall(MIN_LOADING_TIME, () => {
+      this.scene.launch('Cheats');
+      this.scene.start('Menu');
+    });
   }
 }

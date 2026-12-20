@@ -2,6 +2,8 @@ import Hamster from "../objects/Hamster.js";
 import Platform from "../objects/Platform.js";
 import Background, { skyClimbFor } from "../objects/Background.js";
 import { smoothTextures } from "../ui/artLayout.js";
+import LivesBadge, { LIVES_BADGE } from "../ui/LivesBadge.js";
+import { loseLife } from "../lives/lives.js";
 import digitsPngUrl from "../assets/font/digits.png";
 import digitsXmlUrl from "../assets/font/digits.xml?url";
 import perfectUrl from "../assets/font/perfect.png";
@@ -148,6 +150,10 @@ export default class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setLetterSpacing(-6)
       .setScale(SCORE_SCALE);
+
+    // top-left corner; no timer while playing (the game over popup shows the full
+    // badge in this same spot, see ResultScene)
+    this.livesBadge = new LivesBadge(this, LIVES_BADGE.x, LIVES_BADGE.y, { scale: LIVES_BADGE.scale, timer: false });
 
     // The first platform, the first narrow one and the first evil one are taught:
     // the game pauses at the perfect moment (see checkTutorial) and the tap
@@ -555,6 +561,9 @@ export default class GameScene extends Phaser.Scene {
   }
 
   finishGame() {
+    loseLife();
+    this.livesBadge.destroy(); // the game over popup draws it above its dimming
+
     const sessions = Number(localStorage.getItem(SESSIONS_KEY) || 0) + 1;
     localStorage.setItem(SESSIONS_KEY, String(sessions));
 
@@ -591,6 +600,7 @@ export default class GameScene extends Phaser.Scene {
     platform.x = CENTER_X - platform.direction * lead;
     this.tutorialPaused = true;
     this.scoreText.setAlpha(1 - FADER_ALPHA); // dimmed like everything under the fader
+    this.livesBadge.setAlpha(1 - FADER_ALPHA);
     this.tutorial = new JumpTutorial(this, {
       hint: TUTORIAL_HINTS[this.tutorialKind],
       container: this.tower,
@@ -606,6 +616,7 @@ export default class GameScene extends Phaser.Scene {
     this.tutorial.destroy();
     this.tutorial = null;
     this.scoreText.setAlpha(1);
+    this.livesBadge.setAlpha(1);
   }
 
   update(time, delta) {
