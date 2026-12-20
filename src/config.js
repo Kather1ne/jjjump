@@ -86,24 +86,46 @@ export const STABILITY_BAD_PENALTY = 15;
 export const MAX_SWAY = 36; // px the tower top sways at zero stability; the base stays put
 export const SWAY_BEND_BLOCKS = 12; // how many top blocks bend; lower ones stay still
 
-// Sky background (src/assets/background): how far it has scrolled up, in px,
-// against the number of blocks the view has climbed (the view starts moving once
-// the tower top reaches CHAR_Y, ~8 blocks in). The first leg moves with the tower
-// (1 block = PLATFORM_HEIGHT px) until its base leaves the screen, so it stays
-// planted on the meadow; after that the sky climbs at one steady, gentle pace
-// (~65 px per block): clouds by platform 30, the sunset sky by 50, and space at
-// the picture's top by 60, where the sky stops moving.
-export const BG_KEYFRAMES = [
-  [0, 0],
-  [4, 4 * PLATFORM_HEIGHT],
-  [52, 3200], // platform 60: the picture's top; the pace carries on past it
-];
-
-// Platform look by platform number (1 = first one to jump on). Wood below the first.
-export const PLATFORM_SKIN_ZONES = [
-  { skin: 'space', fromPlatform: 50 },
-  { skin: 'cloud', fromPlatform: 30 },
-];
+// Each location's look (see LOCATION_LOOKS below):
+//
+// skyKeyframes: how far its sky picture (src/assets/background, 400 x 4000) has
+// scrolled up, in px, against the number of blocks the view has climbed (the view
+// starts moving once the tower top reaches CHAR_Y, ~8 blocks in, so platform N is
+// ~N - 8 blocks). The first leg moves with the tower (1 block = PLATFORM_HEIGHT px)
+// until its base leaves the screen, so it stays planted on the ground; after that
+// the sky climbs at one steady pace (past the last keyframe it keeps that pace) up
+// to the picture's top (3200 px on an 800 px tall screen), where it stops moving,
+// unless the sky has an endless night above it (objects/Background.js).
+//
+// platformSkins: platform look by platform number (1 = first one to jump on; the
+// tower's base block wears the first skin). From here on a location has two stages:
+// two halves of its sky and two platform skins.
+const FIRST_SKY_LEG = [4, 4 * PLATFORM_HEIGHT];
+export const LOCATION_LOOKS = {
+  // meadow -> clouds by platform 30 -> sunset by 50 -> space at the top by 60 (~65 px a block)
+  village: {
+    skyKeyframes: [[0, 0], FIRST_SKY_LEG, [52, 3200]],
+    platformSkins: [
+      { skin: 'wood', fromPlatform: 1 },
+      { skin: 'cloud', fromPlatform: 30 },
+      { skin: 'space', fromPlatform: 50 },
+    ],
+  },
+  // snowy day -> nightfall -> endless night with ever new auroras, all at one
+  // steady 105 px a block: the picture's aurora peeks in around platform 30, its
+  // top passes by ~38, and the night keeps scrolling on. Ice platforms from 31.
+  christmas: {
+    skyKeyframes: [[0, 0], FIRST_SKY_LEG, [5, FIRST_SKY_LEG[1] + 105]],
+    platformSkins: [
+      { skin: 'snow', fromPlatform: 1 },
+      { skin: 'ice', fromPlatform: 31 },
+    ],
+    // falling snow (objects/Snowfall.js): a flake every 250 ms (~50 on screen),
+    // half as many once the aurora is in sight (the screen's top above row 1300)
+    snow: { every: 250, nightRate: 0.5, nightFromRow: 1300 },
+  },
+};
+export const lookFor = (locationId) => LOCATION_LOOKS[locationId] ?? LOCATION_LOOKS.village;
 
 export const MIN_LOADING_TIME = 600; // ms, so the loading screen doesn't just flash
 
@@ -127,7 +149,7 @@ export const COINS_KEY = 'jjjamp_coins';
 // Locations, in the order they open. Games are played on the selected one, and its
 // landed platforms add up over every game; at `unlockJumps` it is Finished and
 // `next` opens (for good). A location with no `next` has no goal yet.
-// Christmas Village plays like Village for now: its own art comes later.
+// Christmas Village plays like Village, with its own sky and platforms (LOCATION_LOOKS).
 export const LOCATIONS = [
   { id: 'village', name: 'Village', next: 'christmas', unlockJumps: 200 },
   { id: 'christmas', name: 'Christmas Village', next: null, unlockJumps: null },

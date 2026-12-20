@@ -5,6 +5,7 @@ import hamsterSpriteUrl from '../objects/assets/hamster-pose-set-72.png';
 import loadingBgUrl from '../assets/ui/loading_bg.webp';
 import progressFillUrl from '../assets/ui/progress_fill.png';
 import Background from '../objects/Background.js';
+import Snowfall from '../objects/Snowfall.js';
 import Platform from '../objects/Platform.js';
 import GameScene from './GameScene.js';
 import MenuScene from './MenuScene.js';
@@ -55,6 +56,7 @@ export default class BootScene extends Phaser.Scene {
       frameHeight: 72,
     });
     Background.preload(this);
+    Snowfall.preload(this);
     Platform.preload(this);
     GameScene.preload(this);
     MenuScene.preload(this);

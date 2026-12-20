@@ -1,9 +1,10 @@
 import Hamster from "../objects/Hamster.js";
 import Platform from "../objects/Platform.js";
 import Background, { skyClimbFor } from "../objects/Background.js";
+import Snowfall from "../objects/Snowfall.js";
 import { smoothTextures } from "../ui/artLayout.js";
 import { addCoins } from "../economy/coins.js";
-import { addJumps, getProgress } from "../economy/progress.js";
+import { addJumps, getProgress, selectedLocation } from "../economy/progress.js";
 import { smoothEconomyArt } from "../ui/economyArt.js";
 import { loseLife } from "../lives/lives.js";
 import digitsPngUrl from "../assets/font/digits.png";
@@ -38,7 +39,7 @@ import {
   HAMSTER_BODY_HALF_W,
   EVIL_SPEED_MULTIPLIER,
   EVIL_MAX_SPEED,
-  PLATFORM_SKIN_ZONES,
+  lookFor,
   FALL_SPEED_X,
   CAMERA_SMOOTH_TIME,
   START_GROUND_GAP,
@@ -111,7 +112,9 @@ export default class GameScene extends Phaser.Scene {
       ...Object.values(TUTORIAL_HINTS),
       ...Object.keys(GRADES).map(gradeKey),
     ]);
+    this.look = lookFor(selectedLocation()); // sky pace and platform skins
     this.sky = new Background(this);
+    this.snow = this.look.snow && new Snowfall(this, this.look.snow); // over the sky, under the tower
 
     this.score = 0;
     this.busy = false;
@@ -141,7 +144,7 @@ export default class GameScene extends Phaser.Scene {
     this.tower = this.add.container(0, 0);
     this.world.add(this.tower);
 
-    const startPlatform = new Platform(this, CHAR_Y, 0, CENTER_X);
+    const startPlatform = new Platform(this, CHAR_Y, 0, CENTER_X, PLATFORM_WIDTH, this.platformSkinFor(1));
     startPlatform.baseX = CENTER_X;
     this.tower.add(startPlatform);
     this.blocks = [startPlatform]; // bottom to top
@@ -193,7 +196,7 @@ export default class GameScene extends Phaser.Scene {
   // Sky scroll with `blocks` landed: still while the view is still, so the
   // tower stays planted on the meadow.
   climbFor(blocks) {
-    return skyClimbFor(Math.max(0, blocks - START_DROP_BLOCKS));
+    return skyClimbFor(Math.max(0, blocks - START_DROP_BLOCKS), this.look.skyKeyframes);
   }
 
   // Sway is purely visual: landings and hits are judged at the tower centre,
@@ -226,8 +229,9 @@ export default class GameScene extends Phaser.Scene {
   }
 
   platformSkinFor(number) {
-    const zone = PLATFORM_SKIN_ZONES.find(({ fromPlatform }) => number >= fromPlatform);
-    return zone ? zone.skin : "wood";
+    const zones = this.look.platformSkins;
+    const zone = zones.findLast(({ fromPlatform }) => number >= fromPlatform);
+    return (zone ?? zones[0]).skin;
   }
 
   spawnNextPlatform() {
@@ -591,6 +595,7 @@ export default class GameScene extends Phaser.Scene {
     if (Math.abs(this.cameraTarget - this.world.y) < 0.05) this.world.y = this.cameraTarget;
     const climb = this.sky.climb + (this.climbTarget - this.sky.climb) * k;
     this.sky.setClimb(Math.abs(this.climbTarget - climb) < 0.05 ? this.climbTarget : climb);
+    this.snow?.setSkyTop(this.sky.topRowFor(this.sky.climb));
   }
 
   finishGame() {

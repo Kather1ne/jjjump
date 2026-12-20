@@ -1,11 +1,15 @@
 import woodUrl from './assets/platforms/wood.png';
 import cloudUrl from './assets/platforms/cloud.png';
 import spaceUrl from './assets/platforms/space.png';
+import snowUrl from './assets/platforms/snow.png';
+import iceUrl from './assets/platforms/ice.png';
 import evil64Url from './assets/platforms/evil_64.png';
 import { PLATFORM_WIDTH, PLATFORM_HEIGHT, WIDTH, CENTER_X } from '../config.js';
 
-// Platform looks, from the bottom of the sky up (picked in GameScene by sky zone).
-export const PLATFORM_SKINS = { wood: woodUrl, cloud: cloudUrl, space: spaceUrl };
+// Platform looks (which location uses which, and from what height: config.js,
+// LOCATION_LOOKS). Village: wood, cloud, space. Christmas Village: snow (snowy
+// wood), ice.
+export const PLATFORM_SKINS = { wood: woodUrl, cloud: cloudUrl, space: spaceUrl, snow: snowUrl, ice: iceUrl };
 const textureKey = (skin) => `platform_${skin}`;
 // The evil platform comes pre-shrunk to the narrowest width (64 px), drawn 1:1.
 const EVIL_ART = { 64: evil64Url };
