@@ -5,13 +5,15 @@ import { WIDTH, HEIGHT } from '../config.js';
 // inside it. One uniform scale fills the screen height with that window, but never
 // so much that the part that must stay whole (`safe`, x range in picture px) gets
 // cut at the sides; any picture beyond the window fills extra height on tall phones.
+// With anchor 'top' the picture's top stays at the screen's top and a short screen
+// loses its bottom instead.
 // Returns a mapper from picture px to game px, used for every layer and text.
-export function fitArt({ width, height, crop, safe = null }) {
+export function fitArt({ width, height, crop, safe = null, anchor = 'center' }) {
   let scale = Math.max(WIDTH / width, HEIGHT / crop.height);
   if (safe) scale = Math.min(scale, WIDTH / (safe[1] - safe[0]));
   const x0 = WIDTH / 2 - (width / 2) * scale;
   // window centred on screen, then nudged so the picture still covers the screen
-  let y0 = HEIGHT / 2 - (crop.y + crop.height / 2) * scale;
+  let y0 = anchor === 'top' ? -crop.y * scale : HEIGHT / 2 - (crop.y + crop.height / 2) * scale;
   y0 = Math.min(0, Math.max(HEIGHT - height * scale, y0));
 
   return {

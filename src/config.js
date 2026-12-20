@@ -9,6 +9,21 @@ function pickHeight() {
 }
 export const HEIGHT = pickHeight();
 
+// The game is laid out in 400 × HEIGHT px, but drawn RES times finer: the canvas has
+// the screen's real pixels and every camera zooms by RES (see fitCamera). Drawn at
+// 400 px and stretched, text and small digits came out blurry and jagged.
+function pickResolution() {
+  const cssWidth = Math.min(window.innerWidth, (window.innerHeight * WIDTH) / HEIGHT);
+  const devicePx = cssWidth * (window.devicePixelRatio || 1);
+  return Math.min(4, Math.max(1, Math.ceil(devicePx / WIDTH - 0.05)));
+}
+export const RES = pickResolution();
+
+// Every scene calls this first: its camera shows the 400 × HEIGHT layout at RES.
+export function fitCamera(scene) {
+  scene.cameras.main.setZoom(RES).centerOn(WIDTH / 2, HEIGHT / 2);
+}
+
 export const CENTER_X = WIDTH / 2;
 export const CHAR_Y = Math.round(HEIGHT * 0.7); // fixed screen row where the top of the tower always sits
 

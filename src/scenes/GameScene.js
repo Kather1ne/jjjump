@@ -58,6 +58,7 @@ import {
   BEST_SCORE_KEY,
   COINS_PER_GRADE,
   SESSIONS_KEY,
+  fitCamera,
 } from "../config.js";
 import { tuning } from "../debug/DebugPanel.js";
 import JumpTutorial, { FADER_ALPHA, TUTORIAL_HINTS } from "../tutorial/JumpTutorial.js";
@@ -104,6 +105,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   create() {
+    fitCamera(this);
     smoothTextures(this, [
       "digits",
       ...Object.values(TUTORIAL_HINTS),

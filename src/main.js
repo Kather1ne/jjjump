@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { WIDTH, HEIGHT, COLORS } from './config.js';
+import { WIDTH, HEIGHT, RES, COLORS } from './config.js';
 import BootScene from './scenes/BootScene.js';
 import MenuScene from './scenes/MenuScene.js';
 import GameScene from './scenes/GameScene.js';
@@ -7,11 +7,18 @@ import ResultScene from './scenes/ResultScene.js';
 import NoLivesScene from './scenes/NoLivesScene.js';
 import CheatsScene from './scenes/CheatsScene.js';
 
+// Text is rasterised at the canvas's real resolution too (see RES in config.js).
+const factory = Phaser.GameObjects.GameObjectFactory.prototype;
+const addText = factory.text;
+factory.text = function (...args) {
+  return addText.apply(this, args).setResolution(RES);
+};
+
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: WIDTH,
-  height: HEIGHT,
+  width: WIDTH * RES,
+  height: HEIGHT * RES,
   backgroundColor: COLORS.background,
   pixelArt: true,
   roundPixels: true,

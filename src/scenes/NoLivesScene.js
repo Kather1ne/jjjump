@@ -3,7 +3,7 @@ import buttonOkUrl from '../assets/out_of_lives/button_ok.png';
 import counterZeroUrl from '../assets/out_of_lives/counter_zero.png';
 import clockFaceUrl from '../assets/out_of_lives/clock_face.png';
 import clockHandUrl from '../assets/out_of_lives/clock_hand.png';
-import { WIDTH, HEIGHT, CENTER_X, LIFE_PRICE } from '../config.js';
+import { WIDTH, HEIGHT, CENTER_X, LIFE_PRICE, fitCamera } from '../config.js';
 import { getLives, buyLife } from '../lives/lives.js';
 import { getCoins, coinsEvents } from '../economy/coins.js';
 import { addTopBar } from '../ui/TopBar.js';
@@ -62,6 +62,7 @@ export default class NoLivesScene extends Phaser.Scene {
   }
 
   create() {
+    fitCamera(this);
     smoothTextures(this, Object.keys(TEXTURES));
     smoothEconomyArt(this);
     // the overlay catches every tap, so nothing underneath reacts

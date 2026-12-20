@@ -12,7 +12,7 @@ import ResultScene from './ResultScene.js';
 import LivesBadge from '../ui/LivesBadge.js';
 import NoLivesScene from './NoLivesScene.js';
 import { preloadEconomyArt } from '../ui/economyArt.js';
-import { COLORS, WIDTH, HEIGHT, CENTER_X, MIN_LOADING_TIME } from '../config.js';
+import { COLORS, WIDTH, HEIGHT, CENTER_X, MIN_LOADING_TIME, fitCamera } from '../config.js';
 import { fitArt, smoothTextures } from '../ui/artLayout.js';
 
 // Loading screen art (source picture 941 × 1672; its 477 × 839 window is rows 8–1663).
@@ -35,6 +35,7 @@ export default class BootScene extends Phaser.Scene {
   }
 
   preload() {
+    fitCamera(this);
     smoothTextures(this, ['loading_bg', 'progress_fill']);
     this.add.rectangle(CENTER_X, HEIGHT / 2, WIDTH, HEIGHT, COLORS.background);
 

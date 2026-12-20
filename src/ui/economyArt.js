@@ -51,10 +51,11 @@ export function woodPanel(scene, x, width, height) {
   const scale = height / panel.get().height;
   const capL = PANEL_CAP_L * scale;
   const capR = PANEL_CAP_R * scale;
+  // the middle goes first and runs 1 px under each end, so no seam shows
   return [
+    scene.add.image(x + capL - 1, 0, 'eco_wood_panel', 'mid').setOrigin(0, 0.5)
+      .setScale((width - capL - capR + 2) / panel.get('mid').width, scale),
     scene.add.image(x, 0, 'eco_wood_panel', 'cap_l').setOrigin(0, 0.5).setScale(scale),
-    scene.add.image(x + capL, 0, 'eco_wood_panel', 'mid').setOrigin(0, 0.5)
-      .setScale((width - capL - capR) / panel.get('mid').width, scale),
     scene.add.image(x + width, 0, 'eco_wood_panel', 'cap_r').setOrigin(1, 0.5).setScale(scale),
   ];
 }

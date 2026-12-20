@@ -119,8 +119,9 @@ export default class LivesBadge extends Phaser.GameObjects.Container {
     if (label !== null) {
       const capL = scene.add.image(0, 0, 'lives_plank', 'cap_l').setOrigin(0, 0.5).setScale(plankScale);
       const capR = scene.add.image(plankEnd, 0, 'lives_plank', 'cap_r').setOrigin(1, 0.5).setScale(plankScale);
-      const mid = scene.add.image(cap, 0, 'lives_plank', 'mid').setOrigin(0, 0.5)
-        .setScale((plankEnd - 2 * cap) / scene.textures.get('lives_plank').get('mid').width, plankScale);
+      // the middle runs 1 px under each end, so no seam shows between the pieces
+      const mid = scene.add.image(cap - 1, 0, 'lives_plank', 'mid').setOrigin(0, 0.5)
+        .setScale((plankEnd - 2 * cap + 2) / scene.textures.get('lives_plank').get('mid').width, plankScale);
       this.add([mid, capL, capR]);
 
       const areaCenter = areaLeft + areaWidth / 2;

@@ -1,4 +1,4 @@
-import { WIDTH, HEIGHT, INFINITE_LIVES_STEP } from '../config.js';
+import { WIDTH, HEIGHT, INFINITE_LIVES_STEP, fitCamera } from '../config.js';
 import { addLives, addInfiniteTime } from '../lives/lives.js';
 import { addCoins } from '../economy/coins.js';
 import { addJumps, resetProgress } from '../economy/progress.js';
@@ -32,6 +32,7 @@ export default class CheatsScene extends Phaser.Scene {
   }
 
   create() {
+    fitCamera(this);
     const right = WIDTH - BUTTON.margin;
     const bottom = HEIGHT - BUTTON.margin;
 

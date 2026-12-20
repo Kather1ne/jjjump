@@ -1,27 +1,50 @@
-import menuBgUrl from '../assets/ui/menu_bg.webp';
-import hamsterUrl from '../assets/ui/menu_hamster.png';
-import emotionUrl from '../assets/ui/menu_hamster_emotion.png';
-import startUrl from '../assets/ui/button_start.png';
-import { COLORS, WIDTH, HEIGHT, CENTER_X, BEST_SCORE_KEY, SESSIONS_KEY } from '../config.js';
+import backgroundUrl from '../assets/menu/background.webp';
+import logoUrl from '../assets/menu/logo.png';
+import hamsterUrl from '../assets/menu/hamster.png';
+import shadowUrl from '../assets/menu/hamster_shadow.png';
+import raysUrl from '../assets/menu/attention_rays.png';
+import startUrl from '../assets/menu/start_button.png';
+import badgeShortUrl from '../assets/menu/stat_badge_short.png';
+import badgeLongUrl from '../assets/menu/stat_badge_long.png';
+import { COLORS, WIDTH, HEIGHT, CENTER_X, BEST_SCORE_KEY, SESSIONS_KEY, fitCamera } from '../config.js';
 import { fitArt, smoothTextures } from '../ui/artLayout.js';
 import { addTopBar, TOP_BAR_BOTTOM } from '../ui/TopBar.js';
 import LocationProgressBar from '../ui/LocationProgressBar.js';
 import { getProgress } from '../economy/progress.js';
 import { canPlay } from '../lives/lives.js';
 
-// Menu art: source picture 884 × 1779; its 477 × 839 window is rows 112–1667.
-// The wooden frame (x 65–815) must stay whole.
-const ART = { width: 884, height: 1779, crop: { y: 112, height: 1555 }, safe: [60, 824] };
-// Layer positions (top-left) and text centres, picture px.
-const HAMSTER = { x: 391, y: 656 };
-const EMOTION = { x: 505, y: 602 };
-const START = { x: 174, y: 1128 };
-const BEST = { y: 944, size: 61, color: '#5B2C2B' };
-const PLAYED = { y: 1007, size: 43, color: '#82513D' };
+// Main menu, meadow layout (art kit main_menu_meadow_pack, built by
+// scripts/build_main_menu.py). The background is 894 × 1760 and covers the screen,
+// its top at the screen's top (a short screen loses some of the path at the bottom);
+// villages at the sides may be cut on tall phones, the stats never are.
+// Sprites come at their size in this picture, so they share its scale.
+const ART = { width: 894, height: 1760, crop: { y: 0, height: 1760 }, safe: [100, 794], anchor: 'top' };
+// Layer top-left corners, picture px (the kit's layout.json). The hamster's feet are
+// on the hill's crest (y 725), the shadow under them.
+const LOGO = { x: 126, y: 266 };
+const HAMSTER = { x: 372, y: 531 };
+const SHADOW = { x: 377, y: 708 };
+const RAYS = { x: 522, y: 492 };
+const BEST = { x: 120, y: 860, key: 'menu_stat_short' };
+const PLAYED = { x: 416, y: 860, key: 'menu_stat_long' };
+const START = { x: 137, y: 1478 };
+// The free meadow between the stats (bottom 936) and Start (1478) is kept for
+// future features.
+const START_MARGIN = 14; // game px Start keeps from the screen's bottom on short screens
+const STAT_TEXT = { size: 36, color: '#5B2C2B', fill: 0.86 }; // picture px; share of the badge
 const FONT = 'Georgia, "Times New Roman", serif';
 const PROGRESS_W = WIDTH * 0.9; // location progress bar, under the top row
 const PROGRESS_GAP = 10;
-const TEXTURES = ['menu_bg', 'menu_hamster', 'menu_hamster_emotion', 'button_start'];
+const TEXTURES = {
+  menu_bg: backgroundUrl,
+  menu_logo: logoUrl,
+  menu_hamster: hamsterUrl,
+  menu_hamster_shadow: shadowUrl,
+  menu_rays: raysUrl,
+  menu_start: startUrl,
+  menu_stat_short: badgeShortUrl,
+  menu_stat_long: badgeLongUrl,
+};
 
 export default class MenuScene extends Phaser.Scene {
   constructor() {
@@ -29,44 +52,33 @@ export default class MenuScene extends Phaser.Scene {
   }
 
   static preload(scene) {
-    scene.load.image('menu_bg', menuBgUrl);
-    scene.load.image('menu_hamster', hamsterUrl);
-    scene.load.image('menu_hamster_emotion', emotionUrl);
-    scene.load.image('button_start', startUrl);
+    Object.entries(TEXTURES).forEach(([key, url]) => scene.load.image(key, url));
   }
 
   create() {
-    smoothTextures(this, TEXTURES);
+    fitCamera(this);
+    smoothTextures(this, Object.keys(TEXTURES));
     this.add.rectangle(CENTER_X, HEIGHT / 2, WIDTH, HEIGHT, COLORS.background);
 
     const art = fitArt(ART);
     art.place(this.add.image(0, 0, 'menu_bg'), 0, 0);
+    art.place(this.add.image(0, 0, 'menu_logo'), LOGO.x, LOGO.y);
 
-    // the hamster hops on its stump now and then; the excited lines flicker
+    // the hamster hops now and then, its shadow shrinking while it's up;
+    // the attention rays flicker
+    const shadow = art.place(this.add.image(0, 0, 'menu_hamster_shadow'), SHADOW.x, SHADOW.y);
     const hamster = art.place(this.add.image(0, 0, 'menu_hamster'), HAMSTER.x, HAMSTER.y);
-    this.tweens.add({
-      targets: hamster,
-      y: hamster.y - 10 * art.scale * 2,
-      duration: 260,
-      ease: 'Quad.easeOut',
-      yoyo: true,
-      repeat: -1,
-      repeatDelay: 1400,
-    });
-    const emotion = art.place(this.add.image(0, 0, 'menu_hamster_emotion'), EMOTION.x, EMOTION.y);
-    this.tweens.add({
-      targets: emotion,
-      alpha: 0.25,
-      duration: 500,
-      ease: 'Sine.easeInOut',
-      yoyo: true,
-      repeat: -1,
-    });
+    const hop = { duration: 260, ease: 'Quad.easeOut', yoyo: true, repeat: -1, repeatDelay: 1400 };
+    this.tweens.add({ targets: hamster, y: hamster.y - 20 * art.scale, ...hop });
+    shadow.setOrigin(0.5).setPosition(shadow.x + shadow.displayWidth / 2, shadow.y + shadow.displayHeight / 2);
+    this.tweens.add({ targets: shadow, scaleX: shadow.scaleX * 0.75, alpha: 0.6, ...hop });
+    const rays = art.place(this.add.image(0, 0, 'menu_rays'), RAYS.x, RAYS.y);
+    this.tweens.add({ targets: rays, alpha: 0.25, duration: 500, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 });
 
     const best = Number(localStorage.getItem(BEST_SCORE_KEY) || 0);
     const sessions = Number(localStorage.getItem(SESSIONS_KEY) || 0);
-    this.addText(art, BEST, `Best: ${best}`);
-    this.addText(art, PLAYED, `Games played: ${sessions}`);
+    this.addStat(art, BEST, `Best: ${best}`);
+    this.addStat(art, PLAYED, `Games played: ${sessions}`);
 
     addTopBar(this);
     const bar = new LocationProgressBar(this, CENTER_X, 0, { size: 'wide', width: PROGRESS_W });
@@ -74,7 +86,7 @@ export default class MenuScene extends Phaser.Scene {
     const { jumps, required } = getProgress();
     bar.setProgress(jumps, required);
 
-    this.addButton(art, START, 'button_start', () => this.startGame());
+    this.addStartButton(art);
   }
 
   // No lives: the "Out of lives" window instead of a game.
@@ -83,18 +95,25 @@ export default class MenuScene extends Phaser.Scene {
     else this.scene.launch('NoLives');
   }
 
-  addText(art, { y, size, color }, label) {
-    this.add.text(CENTER_X, art.y(y), label, {
+  // A blank stat badge with its text centred on it, shrunk if it runs long.
+  addStat(art, { x, y, key }, label) {
+    const badge = art.place(this.add.image(0, 0, key), x, y);
+    const text = this.add.text(badge.x + badge.displayWidth / 2, badge.y + badge.displayHeight / 2, label, {
       fontFamily: FONT,
-      fontSize: `${Math.round(size * art.scale)}px`,
-      color,
+      fontSize: `${Math.round(STAT_TEXT.size * art.scale)}px`,
+      color: STAT_TEXT.color,
       fontStyle: 'bold',
     }).setOrigin(0.5);
+    const room = badge.displayWidth * STAT_TEXT.fill;
+    if (text.width > room) text.setScale(room / text.width);
   }
 
+  // Start sits low, on the path; a short screen pulls it up to stay whole.
   // Lights up on hover and sinks a little when pressed.
-  addButton(art, { x, y }, key, onClick) {
-    const button = art.place(this.add.image(0, 0, key), x, y).setInteractive({ useHandCursor: true });
+  addStartButton(art) {
+    const button = art.place(this.add.image(0, 0, 'menu_start'), START.x, START.y)
+      .setInteractive({ useHandCursor: true });
+    button.y = Math.min(button.y, HEIGHT - button.displayHeight - START_MARGIN);
     const restY = button.y;
     button.on('pointerover', () => button.setTint(0xfff3dc));
     button.on('pointerout', () => {
@@ -106,7 +125,7 @@ export default class MenuScene extends Phaser.Scene {
     });
     button.on('pointerup', () => {
       button.y = restY;
-      onClick();
+      this.startGame();
     });
   }
 }

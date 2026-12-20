@@ -1,7 +1,7 @@
 import popupUrl from '../assets/ui/gameover_popup.png';
 import playAgainUrl from '../assets/ui/button_play_again.png';
 import menuUrl from '../assets/ui/button_menu.png';
-import { WIDTH, HEIGHT, CENTER_X } from '../config.js';
+import { WIDTH, HEIGHT, CENTER_X, fitCamera } from '../config.js';
 import { canPlay } from '../lives/lives.js';
 import { addTopBar } from '../ui/TopBar.js';
 import LocationProgressBar from '../ui/LocationProgressBar.js';
@@ -38,6 +38,7 @@ export default class ResultScene extends Phaser.Scene {
   }
 
   create() {
+    fitCamera(this);
     const overlay = this.add.rectangle(CENTER_X, HEIGHT / 2, WIDTH, HEIGHT, 0x211827, 0.65);
 
     // lives and coins stay lit above the dimming, level with the popup
