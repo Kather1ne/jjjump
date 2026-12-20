@@ -31,12 +31,13 @@ export default class LocationProgressBar extends Phaser.GameObjects.Container {
     return this.frame.height * this.scale;
   }
 
+  // required null: a location with no goal yet, shown as Finished.
   setProgress(jumps, required) {
-    const value = Math.min(Math.round(jumps), required);
+    const value = required ? Math.min(Math.round(jumps), required) : 0;
     const key = `${value}/${required}`;
     if (key === this.shown) return this;
     this.shown = key;
-    const finished = value >= required;
+    const finished = !required || value >= required;
     this.frame.setVisible(!finished);
     this.fill.setVisible(!finished && value > 0);
     this.label.setVisible(!finished);
@@ -59,7 +60,7 @@ export default class LocationProgressBar extends Phaser.GameObjects.Container {
   // Finished with a little pop.
   animate(from, to, required, { delay = 0, duration = 900 } = {}) {
     this.setProgress(from, required);
-    if (to <= from) return;
+    if (!required || to <= from) return;
     const counter = { value: from };
     this.scene.tweens.add({
       targets: counter,

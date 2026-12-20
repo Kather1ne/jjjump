@@ -124,13 +124,16 @@ export const COINS_PER_GRADE = { perfect: 2, good: 1, bad: 1 };
 export const LIFE_PRICE = 100;
 export const COINS_KEY = 'jjjamp_coins';
 
-// Locations, in the order they open. Landed platforms add up over every game on a
-// location; at `unlockJumps` it is Finished and the next one opens. Only the newest
-// open location counts: a finished one stays Finished.
+// Locations, in the order they open. Games are played on the selected one, and its
+// landed platforms add up over every game; at `unlockJumps` it is Finished and
+// `next` opens (for good). A location with no `next` has no goal yet.
+// Christmas Village plays like Village for now: its own art comes later.
 export const LOCATIONS = [
-  { id: 'meadow', unlockJumps: 200 },
+  { id: 'village', name: 'Village', next: 'christmas', unlockJumps: 200 },
+  { id: 'christmas', name: 'Christmas Village', next: null, unlockJumps: null },
 ];
-export const PROGRESS_KEY = 'jjjamp_location_progress';
+export const PROGRESS_KEY = 'jjjamp_location_progress'; // { [locationId]: jumps }
+export const SELECTED_LOCATION_KEY = 'jjjamp_selected_location';
 
 export const COLORS = {
   background: 0x2b2130,

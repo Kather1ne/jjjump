@@ -10,7 +10,7 @@ import { COLORS, WIDTH, HEIGHT, CENTER_X, BEST_SCORE_KEY, SESSIONS_KEY, fitCamer
 import { fitArt, smoothTextures } from '../ui/artLayout.js';
 import { addTopBar, TOP_BAR_BOTTOM } from '../ui/TopBar.js';
 import LocationProgressBar from '../ui/LocationProgressBar.js';
-import { getProgress } from '../economy/progress.js';
+import { getProgress, progressEvents } from '../economy/progress.js';
 import { canPlay } from '../lives/lives.js';
 
 // Main menu, meadow layout (art kit main_menu_meadow_pack, built by
@@ -81,10 +81,24 @@ export default class MenuScene extends Phaser.Scene {
     this.addStat(art, PLAYED, `Games played: ${sessions}`);
 
     addTopBar(this);
+    // progress of the selected location; a tap opens the Locations window
     const bar = new LocationProgressBar(this, CENTER_X, 0, { size: 'wide', width: PROGRESS_W });
     bar.y = TOP_BAR_BOTTOM + PROGRESS_GAP + bar.displayHeightPx() / 2;
-    const { jumps, required } = getProgress();
-    bar.setProgress(jumps, required);
+    const showProgress = () => {
+      const { jumps, required } = getProgress();
+      bar.setProgress(jumps, required);
+    };
+    showProgress();
+    progressEvents.on('change', showProgress);
+    this.events.once('shutdown', () => progressEvents.off('change', showProgress));
+    bar.setSize(bar.frame.width, bar.frame.height).setInteractive({ useHandCursor: true });
+    const barScale = bar.scale;
+    bar.on('pointerdown', () => {
+      this.tweens.killTweensOf(bar);
+      bar.setScale(barScale);
+      this.tweens.add({ targets: bar, scale: barScale * 0.97, duration: 70, yoyo: true });
+    });
+    bar.on('pointerup', () => this.scene.launch('Locations'));
 
     this.addStartButton(art);
   }

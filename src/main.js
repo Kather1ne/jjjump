@@ -5,6 +5,7 @@ import MenuScene from './scenes/MenuScene.js';
 import GameScene from './scenes/GameScene.js';
 import ResultScene from './scenes/ResultScene.js';
 import NoLivesScene from './scenes/NoLivesScene.js';
+import LocationsScene from './scenes/LocationsScene.js';
 import CheatsScene from './scenes/CheatsScene.js';
 
 // Text is rasterised at the canvas's real resolution too (see RES in config.js).
@@ -27,7 +28,7 @@ const game = new Phaser.Game({
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   // later in the list = drawn on top; Cheats stays over everything
-  scene: [BootScene, MenuScene, GameScene, ResultScene, NoLivesScene, CheatsScene],
+  scene: [BootScene, MenuScene, GameScene, ResultScene, LocationsScene, NoLivesScene, CheatsScene],
 });
 
 if (import.meta.env.DEV) {
