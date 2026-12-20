@@ -2,7 +2,9 @@ import Hamster from "../objects/Hamster.js";
 import Platform from "../objects/Platform.js";
 import Background, { skyClimbFor } from "../objects/Background.js";
 import { smoothTextures } from "../ui/artLayout.js";
-import LivesBadge, { LIVES_BADGE } from "../ui/LivesBadge.js";
+import { addCoins } from "../economy/coins.js";
+import { addJumps, getProgress } from "../economy/progress.js";
+import { smoothEconomyArt } from "../ui/economyArt.js";
 import { loseLife } from "../lives/lives.js";
 import digitsPngUrl from "../assets/font/digits.png";
 import digitsXmlUrl from "../assets/font/digits.xml?url";
@@ -54,6 +56,7 @@ import {
   MAX_SWAY,
   SWAY_BEND_BLOCKS,
   BEST_SCORE_KEY,
+  COINS_PER_GRADE,
   SESSIONS_KEY,
 } from "../config.js";
 import { tuning } from "../debug/DebugPanel.js";
@@ -151,9 +154,11 @@ export default class GameScene extends Phaser.Scene {
       .setLetterSpacing(-6)
       .setScale(SCORE_SCALE);
 
-    // top-left corner; no timer while playing (the game over popup shows the full
-    // badge in this same spot, see ResultScene)
-    this.livesBadge = new LivesBadge(this, LIVES_BADGE.x, LIVES_BADGE.y, { scale: LIVES_BADGE.scale, timer: false });
+    // No lives or coins badges while playing: the game over popup shows them.
+    // Progress toward the next location as of this game's start, for that popup.
+    smoothEconomyArt(this);
+    this.progressStart = getProgress();
+    this.coinsEarned = 0;
 
     // The first platform, the first narrow one and the first evil one are taught:
     // the game pauses at the perfect moment (see checkTutorial) and the tap
@@ -361,6 +366,13 @@ export default class GameScene extends Phaser.Scene {
     this.topY = platform.y;
 
     this.score += 1;
+    addJumps(1);
+    const coins = COINS_PER_GRADE[grade] ?? 0;
+    if (coins > 0) {
+      addCoins(coins);
+      this.coinsEarned += coins;
+      this.showCoinReward(platform, coins);
+    }
 
     if (this.score > STABILITY_START_PLATFORM) {
       if (grade === "perfect") {
@@ -477,6 +489,25 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
+  // "+1"/"+2" with a coin rises off the right of the landed platform and fades.
+  showCoinReward(platform, coins) {
+    const x = Math.min(platform.x + this.world.x + platform.width / 2 + 6, WIDTH - 64);
+    const y = this.topY + this.cameraTarget - 4;
+    const reward = this.add.image(x, y, `eco_reward_${coins}`).setOrigin(0, 0.5);
+    const scale = 26 / reward.height;
+    reward.setScale(scale * 0.5);
+    this.tweens.add({ targets: reward, scale, duration: 140, ease: "Back.easeOut" });
+    this.tweens.add({
+      targets: reward,
+      y: y - 26,
+      alpha: 0,
+      delay: 120,
+      duration: 700,
+      ease: "Sine.easeIn",
+      onComplete: () => reward.destroy(),
+    });
+  }
+
   onTowerCollapse() {
     this.gameOver = true;
     this.collapsed = true;
@@ -562,7 +593,6 @@ export default class GameScene extends Phaser.Scene {
 
   finishGame() {
     loseLife();
-    this.livesBadge.destroy(); // the game over popup draws it above its dimming
 
     const sessions = Number(localStorage.getItem(SESSIONS_KEY) || 0) + 1;
     localStorage.setItem(SESSIONS_KEY, String(sessions));
@@ -577,6 +607,8 @@ export default class GameScene extends Phaser.Scene {
       score: this.score,
       best: isNewBest ? this.score : best,
       isNewBest,
+      progressBefore: this.progressStart,
+      coinsEarned: this.coinsEarned,
     });
   }
 
@@ -600,7 +632,6 @@ export default class GameScene extends Phaser.Scene {
     platform.x = CENTER_X - platform.direction * lead;
     this.tutorialPaused = true;
     this.scoreText.setAlpha(1 - FADER_ALPHA); // dimmed like everything under the fader
-    this.livesBadge.setAlpha(1 - FADER_ALPHA);
     this.tutorial = new JumpTutorial(this, {
       hint: TUTORIAL_HINTS[this.tutorialKind],
       container: this.tower,
@@ -616,7 +647,6 @@ export default class GameScene extends Phaser.Scene {
     this.tutorial.destroy();
     this.tutorial = null;
     this.scoreText.setAlpha(1);
-    this.livesBadge.setAlpha(1);
   }
 
   update(time, delta) {

@@ -1,11 +1,15 @@
 import { WIDTH, HEIGHT, INFINITE_LIVES_STEP } from '../config.js';
 import { addLives, addInfiniteTime } from '../lives/lives.js';
+import { addCoins } from '../economy/coins.js';
+import { addJumps, resetProgress } from '../economy/progress.js';
 
-// Always-on layer over every screen: a faint "Читы" button in the top-right corner
-// opens a small cheat panel for testing lives. A tap outside the panel closes it
-// (and doesn't reach the game underneath).
+// Always-on layer over every screen: a faint "Читы" button in the bottom-right corner
+// (the top row belongs to lives and coins) opens a small cheat panel above it for
+// testing lives, coins and location progress. A tap outside the panel closes it
+// (and doesn't reach the game underneath). Progress cheats show on the next menu or
+// game over.
 const BUTTON = { w: 64, h: 26, margin: 8 };
-const PANEL_W = 190;
+const PANEL_W = 210;
 const ROW_H = 34;
 const FONT = 'Arial, sans-serif';
 
@@ -15,6 +19,11 @@ const CHEATS = [
   ['+1 час бесконечных', () => addInfiniteTime(INFINITE_LIVES_STEP)],
   ['−1 жизнь', () => addLives(-1)],
   ['−1 час бесконечных', () => addInfiniteTime(-INFINITE_LIVES_STEP)],
+  ['+100 монет', () => addCoins(100)],
+  ['+1000 монет', () => addCoins(1000)],
+  ['−100 монет', () => addCoins(-100)],
+  ['+50 к прогрессу локации', () => addJumps(50)],
+  ['Сбросить прогресс локации', () => resetProgress()],
 ];
 
 export default class CheatsScene extends Phaser.Scene {
@@ -24,7 +33,7 @@ export default class CheatsScene extends Phaser.Scene {
 
   create() {
     const right = WIDTH - BUTTON.margin;
-    const top = BUTTON.margin;
+    const bottom = HEIGHT - BUTTON.margin;
 
     // closes the panel on a tap anywhere else; off while the panel is closed
     this.blocker = this.add.rectangle(WIDTH / 2, HEIGHT / 2, WIDTH, HEIGHT, 0x000000, 0.001)
@@ -32,7 +41,7 @@ export default class CheatsScene extends Phaser.Scene {
       .setVisible(false);
     this.blocker.on('pointerdown', () => this.toggle(false));
 
-    const button = this.add.container(right - BUTTON.w / 2, top + BUTTON.h / 2);
+    const button = this.add.container(right - BUTTON.w / 2, bottom - BUTTON.h / 2);
     const bg = this.add.graphics();
     bg.fillStyle(0x211827, 1).fillRoundedRect(-BUTTON.w / 2, -BUTTON.h / 2, BUTTON.w, BUTTON.h, 8);
     button.add([bg, this.add.text(0, 0, 'Читы', { fontFamily: FONT, fontSize: '14px', color: '#ffffff' }).setOrigin(0.5)]);
@@ -41,7 +50,7 @@ export default class CheatsScene extends Phaser.Scene {
     this.button = button;
 
     const panelH = CHEATS.length * ROW_H + 10;
-    this.panel = this.add.container(right - PANEL_W, top + BUTTON.h + 6).setVisible(false);
+    this.panel = this.add.container(right - PANEL_W, bottom - BUTTON.h - 6 - panelH).setVisible(false);
     const panelBg = this.add.graphics();
     panelBg.fillStyle(0x211827, 0.92).fillRoundedRect(0, 0, PANEL_W, panelH, 10);
     this.panel.add(panelBg);

@@ -103,6 +103,20 @@ export const LIFE_REGEN_MS = 10 * 60 * 1000;
 export const INFINITE_LIVES_STEP = 60 * 60 * 1000;
 export const LIVES_KEY = 'jjjamp_lives';
 
+// Coins: earned for every landed platform by its grade (a dodged evil one gives
+// nothing); spent on lives, LIFE_PRICE each, in the "Out of lives" window only.
+export const COINS_PER_GRADE = { perfect: 2, good: 1, bad: 1 };
+export const LIFE_PRICE = 100;
+export const COINS_KEY = 'jjjamp_coins';
+
+// Locations, in the order they open. Landed platforms add up over every game on a
+// location; at `unlockJumps` it is Finished and the next one opens. Only the newest
+// open location counts: a finished one stays Finished.
+export const LOCATIONS = [
+  { id: 'meadow', unlockJumps: 200 },
+];
+export const PROGRESS_KEY = 'jjjamp_location_progress';
+
 export const COLORS = {
   background: 0x2b2130,
   backgroundAlt: 0x372a42,

@@ -3,8 +3,11 @@ import buttonOkUrl from '../assets/out_of_lives/button_ok.png';
 import counterZeroUrl from '../assets/out_of_lives/counter_zero.png';
 import clockFaceUrl from '../assets/out_of_lives/clock_face.png';
 import clockHandUrl from '../assets/out_of_lives/clock_hand.png';
-import { WIDTH, HEIGHT, CENTER_X } from '../config.js';
-import { getLives } from '../lives/lives.js';
+import { WIDTH, HEIGHT, CENTER_X, LIFE_PRICE } from '../config.js';
+import { getLives, buyLife } from '../lives/lives.js';
+import { getCoins, coinsEvents } from '../economy/coins.js';
+import { addTopBar } from '../ui/TopBar.js';
+import { glyphRow, smoothEconomyArt, woodPanel } from '../ui/economyArt.js';
 import { formatTime } from '../ui/LivesBadge.js';
 import { smoothTextures } from '../ui/artLayout.js';
 
@@ -12,9 +15,12 @@ import { smoothTextures } from '../ui/artLayout.js';
 // tries to start a game with no lives. The frame is the game over popup's (same roof,
 // sad hamster and colours) with the title, "Next life in" and "1 life every 10 min"
 // drawn in: see scripts/build_out_of_lives.py. It is drawn 1:1, like that popup.
-// While it is open the lives badges and the game over popup are hidden, so the same
-// facts don't show twice and the windows don't stack.
-// It closes on OK, or by itself once the player can play again (a life came back).
+// The game over popup steps aside so the windows don't stack. The window draws its own
+// top row (lives and coins) above its dimming, in the same spots as everywhere else;
+// the badges underneath hide meanwhile, so they don't show twice.
+// A life can be bought here for LIFE_PRICE coins (the only place to buy one).
+// It closes on OK, or by itself once the player can play again (a life came back
+// or was bought).
 //
 // Layout in popup px (centres); sizes come from the art kit, scaled by KIT.
 const POPUP_W = 392;
@@ -24,7 +30,9 @@ const KIT = 0.3775; // art kit window px -> popup px
 // a bit smaller than in the kit so it clears both
 const COUNTER = { y: 231, width: 140 };
 const TIMER = { y: 313, clock: 86 * KIT, height: 76 * KIT }; // height: digit glyphs themselves
-const OK = { y: 440, width: 740 * KIT };
+const OK = { y: 452, width: 740 * KIT };
+// buy-a-life button: a wooden counter over the paw divider (y 383), "+1 ♥  ● 100"
+const BUY = { y: 389, width: 214, height: 40, icon: 27, digits: 19 };
 const GLYPH_CELL = 240 / 218; // timer glyph cells are a bit taller than the glyphs
 const GLYPH_GAP = 2 * KIT; // between digit slots (each slot already fits the widest digit)
 const CLOCK_GAP = 10 * KIT; // between the clock and the digits
@@ -55,6 +63,7 @@ export default class NoLivesScene extends Phaser.Scene {
 
   create() {
     smoothTextures(this, Object.keys(TEXTURES));
+    smoothEconomyArt(this);
     // the overlay catches every tap, so nothing underneath reacts
     const overlay = this.add.rectangle(CENTER_X, HEIGHT / 2, WIDTH, HEIGHT, 0x211827, 0.7).setInteractive();
 
@@ -97,11 +106,14 @@ export default class NoLivesScene extends Phaser.Scene {
       this.close();
     });
     panel.add(ok);
+    panel.add(this.addBuyButton());
+    this.closing = false;
 
     // the game over popup steps aside while this window is up
     this.hidden = ['Result'].filter((key) => this.scene.isActive(key));
     this.hidden.forEach((key) => this.scene.setVisible(false, key));
     this.game.events.emit('lives-window', true);
+    addTopBar(this, { overlay: true });
     this.events.once('shutdown', () => {
       this.hidden.forEach((key) => this.scene.setVisible(true, key));
       this.game.events.emit('lives-window', false);
@@ -122,6 +134,7 @@ export default class NoLivesScene extends Phaser.Scene {
   }
 
   refresh() {
+    if (this.closing) return;
     const { canPlay, nextLifeMs } = getLives();
     if (canPlay) {
       this.close();
@@ -156,6 +169,67 @@ export default class NoLivesScene extends Phaser.Scene {
     const rowLeft = POPUP_W / 2 - rowW / 2;
     this.clock.x = rowLeft + TIMER.clock / 2;
     this.timer.x = rowLeft + TIMER.clock + CLOCK_GAP;
+  }
+
+  // Wooden counter: "+1" and a heart, then the price with a coin. Greyed out while
+  // the coins don't cover it; a tap then just shakes it.
+  addBuyButton() {
+    const button = this.add.container(POPUP_W / 2, BUY.y);
+    woodPanel(this, -BUY.width / 2, BUY.width, BUY.height).forEach((img) => button.add(img));
+    const icon = (key, h) => this.add.image(0, 0, key).setOrigin(0, 0.5).setScale(h / this.textures.get(key).get().height);
+    // [+1][heart]  [coin][1][0][0], each with the gap before it, centred on the
+    // counter (nudged left a little: the rivet sits on its right end)
+    const row = [
+      [icon('eco_plus_1', BUY.digits * 1.05), 0],
+      [icon('lives_heart', BUY.icon), 2],
+      [icon('eco_coin', BUY.icon), 14],
+      ...glyphRow(this, String(LIFE_PRICE), BUY.digits).items.map((glyph, i) => [glyph, i === 0 ? 4 : 1]),
+    ];
+    let x = 0;
+    row.forEach(([item, gap]) => {
+      x += gap;
+      item.x = x;
+      x += item.displayWidth;
+    });
+    row.forEach(([item]) => {
+      item.x -= x / 2 + 4;
+      button.add(item);
+    });
+
+    button.setSize(BUY.width, BUY.height).setInteractive({ useHandCursor: true });
+    const restY = BUY.y;
+    const paint = () => {
+      const affordable = getCoins() >= LIFE_PRICE;
+      button.setAlpha(affordable ? 1 : 0.55);
+      button.list.forEach((img) => (affordable ? img.clearTint() : img.setTint(0x9a8f8f)));
+      return affordable;
+    };
+    paint();
+    coinsEvents.on('change', paint);
+    this.events.once('shutdown', () => coinsEvents.off('change', paint));
+    button.on('pointerover', () => {
+      if (getCoins() >= LIFE_PRICE) button.list.forEach((img) => img.setTint(0xfff3dc));
+    });
+    button.on('pointerout', () => {
+      paint();
+      button.y = restY;
+    });
+    button.on('pointerdown', () => {
+      button.y = restY + 2;
+    });
+    button.on('pointerup', () => {
+      button.y = restY;
+      if (this.closing) return;
+      if (!buyLife()) {
+        this.tweens.add({ targets: button, x: { from: button.x - 5, to: button.x + 5 }, duration: 50, yoyo: true, repeat: 2,
+          onComplete: () => (button.x = POPUP_W / 2) });
+        return;
+      }
+      // let the coins tick down on the badge, then off to play
+      this.closing = true;
+      this.time.delayedCall(450, () => this.close());
+    });
+    return button;
   }
 
   close() {

@@ -25,9 +25,9 @@ const TEXTURES = {
   lives_colon: colonUrl,
 };
 
-const PLANK_H = 38; // on-screen px
+export const PLANK_H = 38; // on-screen px (at scale 1)
 const PLANK_CAP = 62; // texture px of each rounded end, kept unstretched
-const HEART_H = 50;
+export const HEART_H = 50;
 const DIGIT_H = 19; // timer digits (digits art is 114 px tall)
 const COUNT_H = 21; // count on the heart
 const DIGIT_SPACING = -6; // texture px, as the score counter
@@ -36,10 +36,6 @@ const GAP = 4;
 const TEXT_COLOR = '#FBE6B8';
 const TEXT_STROKE = '#4A1A0E';
 const FONT = 'Georgia, "Times New Roman", serif';
-
-// Where the badge sits in a game and over its game over popup: top-left corner,
-// a little smaller so even "1:00:00" stays clear of the score.
-export const LIVES_BADGE = { x: 6, y: 28, scale: 0.85 };
 
 // 9:05 → "09:05"; an hour or more → "1:09:05"
 export function formatTime(ms) {
@@ -57,7 +53,8 @@ export default class LivesBadge extends Phaser.GameObjects.Container {
   }
 
   // align 'left': x is the badge's left edge; 'center': x is its centre.
-  constructor(scene, x, y, { align = 'left', scale = 1, timer = true } = {}) {
+  // overlay: drawn by the "Out of lives" window itself, so it stays shown there.
+  constructor(scene, x, y, { align = 'left', scale = 1, timer = true, overlay = false } = {}) {
     super(scene, x, y);
     this.setScale(scale);
     scene.add.existing(this);
@@ -80,9 +77,9 @@ export default class LivesBadge extends Phaser.GameObjects.Container {
     const onChange = () => this.refresh();
     livesEvents.on('change', onChange);
     // hidden while the "Out of lives" window is up: it shows the same facts
-    const onWindow = (open) => this.setVisible(!open);
+    const onWindow = (open) => this.setVisible(overlay || !open);
     scene.game.events.on('lives-window', onWindow);
-    if (scene.scene.isActive('NoLives')) this.setVisible(false);
+    if (!overlay && scene.scene.isActive('NoLives')) this.setVisible(false);
     this.once('destroy', () => {
       ticker.remove();
       livesEvents.off('change', onChange);

@@ -4,7 +4,9 @@ import emotionUrl from '../assets/ui/menu_hamster_emotion.png';
 import startUrl from '../assets/ui/button_start.png';
 import { COLORS, WIDTH, HEIGHT, CENTER_X, BEST_SCORE_KEY, SESSIONS_KEY } from '../config.js';
 import { fitArt, smoothTextures } from '../ui/artLayout.js';
-import LivesBadge from '../ui/LivesBadge.js';
+import { addTopBar, TOP_BAR_BOTTOM } from '../ui/TopBar.js';
+import LocationProgressBar from '../ui/LocationProgressBar.js';
+import { getProgress } from '../economy/progress.js';
 import { canPlay } from '../lives/lives.js';
 
 // Menu art: source picture 884 × 1779; its 477 × 839 window is rows 112–1667.
@@ -17,7 +19,8 @@ const START = { x: 174, y: 1128 };
 const BEST = { y: 944, size: 61, color: '#5B2C2B' };
 const PLAYED = { y: 1007, size: 43, color: '#82513D' };
 const FONT = 'Georgia, "Times New Roman", serif';
-const LIVES_Y = 34; // lives badge centre, game px from the top
+const PROGRESS_W = WIDTH * 0.9; // location progress bar, under the top row
+const PROGRESS_GAP = 10;
 const TEXTURES = ['menu_bg', 'menu_hamster', 'menu_hamster_emotion', 'button_start'];
 
 export default class MenuScene extends Phaser.Scene {
@@ -65,7 +68,11 @@ export default class MenuScene extends Phaser.Scene {
     this.addText(art, BEST, `Best: ${best}`);
     this.addText(art, PLAYED, `Games played: ${sessions}`);
 
-    new LivesBadge(this, CENTER_X, LIVES_Y, { align: 'center' });
+    addTopBar(this);
+    const bar = new LocationProgressBar(this, CENTER_X, 0, { size: 'wide', width: PROGRESS_W });
+    bar.y = TOP_BAR_BOTTOM + PROGRESS_GAP + bar.displayHeightPx() / 2;
+    const { jumps, required } = getProgress();
+    bar.setProgress(jumps, required);
 
     this.addButton(art, START, 'button_start', () => this.startGame());
   }

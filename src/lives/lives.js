@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { MAX_LIVES, LIFE_REGEN_MS, LIVES_KEY } from '../config.js';
+import { MAX_LIVES, LIFE_REGEN_MS, LIVES_KEY, LIFE_PRICE } from '../config.js';
+import { spendCoins } from '../economy/coins.js';
 
 // The player's lives, kept in localStorage as timestamps, so lives come back
 // while the game is closed too.
@@ -104,6 +105,13 @@ export function addLives(count) {
   sync(now);
   setLives(state.lives + count, now);
   commit();
+}
+
+// Buys one life for LIFE_PRICE coins. Returns whether it was bought.
+export function buyLife() {
+  if (getLives().lives >= MAX_LIVES || !spendCoins(LIFE_PRICE)) return false;
+  addLives(1);
+  return true;
 }
 
 // Taking time away can end the unlimited lives early, which refills lives as
