@@ -146,6 +146,7 @@ export default class GameScene extends Phaser.Scene {
 
     const startPlatform = new Platform(this, CHAR_Y, 0, CENTER_X, PLATFORM_WIDTH, this.platformSkinFor(1));
     startPlatform.baseX = CENTER_X;
+    startPlatform.baseY = startPlatform.y;
     this.tower.add(startPlatform);
     this.blocks = [startPlatform]; // bottom to top
 
@@ -199,10 +200,10 @@ export default class GameScene extends Phaser.Scene {
     return skyClimbFor(Math.max(0, blocks - START_DROP_BLOCKS), this.look.skyKeyframes);
   }
 
-  // Sway is purely visual: landings and hits are judged at the tower centre,
-  // not where the swaying hamster is drawn.
+  // Where the hamster's feet are: on the tower's axis at the top, which sways
+  // (swayShift). Landings and hits are judged right here, where it is drawn.
   hamsterWorldX() {
-    return CENTER_X;
+    return CENTER_X + this.swayShift;
   }
 
   // Random special platform inside the window that starts at windowStart,
@@ -339,7 +340,7 @@ export default class GameScene extends Phaser.Scene {
         const grade =
           offset <= PERFECT_ZONE ? "perfect" : offset <= GOOD_ZONE ? "good" : "bad";
         this.onJumpSuccess(platform, grade);
-      } else if (platform.pastCenter()) {
+      } else if (platform.pastCenter(this.hamsterWorldX())) {
         // overshot: it keeps falling right away, no pause
         this.endJump();
         this.showFeedback("late");
@@ -367,6 +368,7 @@ export default class GameScene extends Phaser.Scene {
     // the block becomes the tower's new top, keeping its on-screen position
     // and starting flat (it tilts into the bend over BLOCK_SETTLE_DURATION)
     platform.baseX = platform.x - this.swayShift;
+    platform.baseY = platform.y;
     platform.bendTan = 0;
     this.blocks.push(platform);
     this.topY = platform.y;
@@ -433,6 +435,9 @@ export default class GameScene extends Phaser.Scene {
   // SWAY_BEND_BLOCKS blocks tilts a little more than the one below it and sits
   // right on that block's top face, so blocks never slide over each other.
   // The tilts add up to swayOffset at the top; lower blocks stay still and flat.
+  // The bend runs along the tower's axis (CENTER_X at the base); a block that sits
+  // off the axis turns with it like part of one rigid piece, rising on one side
+  // and dropping on the other, instead of spinning about its own middle.
   applySway(delta) {
     this.swayAmplitude +=
       (this.swayTarget - this.swayAmplitude) * Math.min(1, delta / 300);
@@ -446,6 +451,11 @@ export default class GameScene extends Phaser.Scene {
     const bendBlocks = Math.min(topIndex, SWAY_BEND_BLOCKS);
     const pivot = topIndex - bendBlocks; // highest block that stays still
     const settle = Math.min(1, delta / BLOCK_SETTLE_DURATION);
+    // a short tower bends less, so no block ever tilts more than in a full-height
+    // bend (the top block's tilt goes as (2n-1)/n² for n bending blocks)
+    const tiltShare = (n) => (n > 0 ? (2 * n - 1) / (n * n) : 0);
+    const reach = bendBlocks > 0 ? Math.min(1, tiltShare(SWAY_BEND_BLOCKS) / tiltShare(bendBlocks)) : 0;
+    const offset = this.swayOffset * reach;
 
     let shift = 0;
     this.blocks.forEach((block, i) => {
@@ -454,14 +464,17 @@ export default class GameScene extends Phaser.Scene {
       const j = i - pivot;
       const target =
         j > 0
-          ? (this.swayOffset * (2 * j - 1)) /
+          ? (offset * (2 * j - 1)) /
             (bendBlocks * bendBlocks * PLATFORM_HEIGHT)
           : 0;
       block.bendTan = (block.bendTan ?? 0) + (target - (block.bendTan ?? 0)) * settle;
 
-      if (i > 0) shift += PLATFORM_HEIGHT * block.bendTan; // stacked along the tilt
-      block.x = block.baseX + shift;
-      block.rotation = Math.atan(block.bendTan);
+      if (i > 0) shift += PLATFORM_HEIGHT * block.bendTan; // the axis, stacked along the tilt
+      const angle = Math.atan(block.bendTan);
+      const off = block.baseX - CENTER_X; // where the block sits across the axis
+      block.x = CENTER_X + shift + off * Math.cos(angle);
+      block.y = block.baseY + off * Math.sin(angle);
+      block.rotation = angle;
     });
     this.swayShift = shift;
 
@@ -633,10 +646,11 @@ export default class GameScene extends Phaser.Scene {
     const platform = this.nextPlatform;
     const time = platform.evil ? this.jumpPeakTime() : tuning.jumpDuration / 1000;
     const lead = platform.speed * time;
-    const toCenter = (CENTER_X - platform.x) * platform.direction;
+    const target = this.hamsterWorldX();
+    const toCenter = (target - platform.x) * platform.direction;
     if (toCenter > lead) return false;
 
-    platform.x = CENTER_X - platform.direction * lead;
+    platform.x = target - platform.direction * lead;
     this.tutorialPaused = true;
     this.scoreText.setAlpha(1 - FADER_ALPHA); // dimmed like everything under the fader
     this.tutorial = new JumpTutorial(this, {
@@ -688,7 +702,7 @@ export default class GameScene extends Phaser.Scene {
       if (this.evilHits(platform)) {
         this.onBitten(platform, -180); // a little hop as it gets hit
       } else if (
-        platform.pastCenter() &&
+        platform.pastCenter(this.hamsterWorldX()) &&
         Math.abs(platform.x - this.hamsterWorldX()) > platform.width / 2 + HAMSTER_BODY_HALF_W
       ) {
         this.onEvilDodged(platform);

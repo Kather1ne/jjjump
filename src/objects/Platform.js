@@ -75,9 +75,10 @@ export default class Platform extends Phaser.GameObjects.Container {
     this.x += this.direction * this.speed * (deltaMs / 1000);
   }
 
-  // True once the block has crossed the tower centre.
-  pastCenter() {
-    return this.direction > 0 ? this.x > CENTER_X : this.x < CENTER_X;
+  // True once the block has crossed targetX (where the hamster is; the tower
+  // centre by default).
+  pastCenter(targetX = CENTER_X) {
+    return this.direction > 0 ? this.x > targetX : this.x < targetX;
   }
 
   freeze() {
