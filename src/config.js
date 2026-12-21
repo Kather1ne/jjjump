@@ -154,6 +154,40 @@ export const LOCATIONS = [
   { id: 'village', name: 'Village', next: 'christmas', unlockJumps: 200 },
   { id: 'christmas', name: 'Christmas Village', next: null, unlockJumps: null },
 ];
+// Skins: hamster looks sold for coins in the Skins window (src/scenes/SkinsScene.js).
+// Purely cosmetic: hitbox, physics, rewards, lives and locations never change.
+// The original hamster (BASE_SKIN_ID) is free and worn by default; it is not a
+// catalog entry, only its shop art is named here. A catalog entry:
+//   { id, displayName, thumbnailRef, previewRef, gameplayVisualRef,
+//     priceCoins (integer >= 0, or null: not for sale yet), sortOrder, isAvailable,
+//     jumpPhases, landPhase }
+// The refs name files in src/assets/skins (without .png). Shop art shares one canvas
+// per kind (thumbnails 224×224; previews 256×288, feet at 128,250) so the hamster
+// keeps its size from skin to skin. The gameplay sheet has 96 px frames: the base
+// 72 px frame sits at (12,12) inside, so hats and capes fit; columns are the poses
+// (jump, stand, land), rows the cloth phases (0 rest, 1 lift, 2 settle). In the air
+// the cloth steps through jumpPhases every 100 ms, on landing it shows landPhase
+// for 100 ms, then rest. A one-row sheet (Knight) never moves.
+export const BASE_SKIN_ID = 'classic';
+export const BASE_SKIN_ART = { thumbnailRef: 'default_thumb', previewRef: 'default_preview' };
+export const SKINS = [
+  { id: 'forest_hat', displayName: 'Forest Hat', priceCoins: 200, sortOrder: 1, isAvailable: true,
+    thumbnailRef: 'forest_hat_thumb', previewRef: 'forest_hat_preview', gameplayVisualRef: 'forest_hat_game',
+    jumpPhases: [1, 2], landPhase: 2 },
+  { id: 'knight', displayName: 'Knight', priceCoins: 300, sortOrder: 2, isAvailable: true,
+    thumbnailRef: 'knight_thumb', previewRef: 'knight_preview', gameplayVisualRef: 'knight_game',
+    jumpPhases: [0], landPhase: 0 },
+  { id: 'royal_cape', displayName: 'Royal Cape', priceCoins: 400, sortOrder: 3, isAvailable: true,
+    thumbnailRef: 'royal_cape_thumb', previewRef: 'royal_cape_preview', gameplayVisualRef: 'royal_cape_game',
+    // lands straight in the resting shape: its flared landing shape is far from it
+    // and swapping the two mid-squash made the whole cape jump
+    jumpPhases: [1, 2, 0, 2], landPhase: 0 },
+  { id: 'classic_santa', displayName: 'Classic Santa', priceCoins: 800, sortOrder: 4, isAvailable: true,
+    thumbnailRef: 'classic_santa_thumb', previewRef: 'classic_santa_preview', gameplayVisualRef: 'classic_santa_game',
+    jumpPhases: [1, 2], landPhase: 2 },
+];
+export const SKINS_KEY = 'jjjamp_skins'; // { owned: [id], equipped: id }
+
 export const PROGRESS_KEY = 'jjjamp_location_progress'; // { [locationId]: jumps }
 export const SELECTED_LOCATION_KEY = 'jjjamp_selected_location';
 

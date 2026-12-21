@@ -150,7 +150,7 @@ export default class GameScene extends Phaser.Scene {
     this.blocks = [startPlatform]; // bottom to top
 
     this.hamster = new Hamster(this, CENTER_X, CHAR_Y - tuning.hamsterOffsetY);
-    this.hamster.sprite.setDisplaySize(tuning.hamsterSize, tuning.hamsterSize);
+    this.hamster.setSpriteSize(tuning.hamsterSize);
     this.tower.add(this.hamster);
 
     this.scoreText = this.add

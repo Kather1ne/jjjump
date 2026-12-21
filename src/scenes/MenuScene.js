@@ -12,6 +12,7 @@ import { addTopBar, TOP_BAR_BOTTOM } from '../ui/TopBar.js';
 import LocationProgressBar from '../ui/LocationProgressBar.js';
 import { getProgress, progressEvents } from '../economy/progress.js';
 import { canPlay } from '../lives/lives.js';
+import { equippedSkinId, findSkin, skinTexture, skinsEvents } from '../economy/skins.js';
 
 // Main menu, meadow layout (art kit main_menu_meadow_pack, built by
 // scripts/build_main_menu.py). The background is 894 × 1760 and covers the screen,
@@ -24,12 +25,20 @@ const ART = { width: 894, height: 1760, crop: { y: 0, height: 1760 }, safe: [100
 const LOGO = { x: 126, y: 266 };
 const HAMSTER = { x: 372, y: 531 };
 const SHADOW = { x: 377, y: 708 };
+// A skin's look is its shop preview: the same body at the same scale on a 256×288
+// canvas, with the menu hamster's top-left corner at (53,60) in it.
+const SKIN_BODY = { x: 53, y: 60 };
 const RAYS = { x: 522, y: 492 };
 const BEST = { x: 120, y: 860, key: 'menu_stat_short' };
 const PLAYED = { x: 416, y: 860, key: 'menu_stat_long' };
 const START = { x: 137, y: 1478 };
-// The free meadow between the stats (bottom 936) and Start (1478) is kept for
-// future features.
+const STATS_BOTTOM = 936;
+// The meadow between the stats and Start holds the meta buttons: a column of up to
+// META.slots square buttons at the right edge, from the top down. Only Skins (slot
+// 0) exists; empty slots aren't drawn. Sizes are shares of the screen width (58 px,
+// 14 px from the edge, 8 px apart on the 400 px layout); a short screen shrinks the
+// buttons so all slots fit between the stats and Start, but never under MIN px.
+const META = { slots: 4, size: 0.145, right: 0.035, gap: 0.02, top: 12, min: 44 };
 const START_MARGIN = 14; // game px Start keeps from the screen's bottom on short screens
 const STAT_TEXT = { size: 36, color: '#5B2C2B', fill: 0.86 }; // picture px; share of the badge
 const FONT = 'Georgia, "Times New Roman", serif';
@@ -45,6 +54,8 @@ const TEXTURES = {
   menu_stat_short: badgeShortUrl,
   menu_stat_long: badgeLongUrl,
 };
+// the Skins icon comes with the Skins window's art (SkinsScene)
+const SKINS_ICON = 'skins_meta_icon';
 
 export default class MenuScene extends Phaser.Scene {
   constructor() {
@@ -68,6 +79,15 @@ export default class MenuScene extends Phaser.Scene {
     // the attention rays flicker
     const shadow = art.place(this.add.image(0, 0, 'menu_hamster_shadow'), SHADOW.x, SHADOW.y);
     const hamster = art.place(this.add.image(0, 0, 'menu_hamster'), HAMSTER.x, HAMSTER.y);
+    // wears the worn skin, and changes as soon as one is put on in the Skins window
+    const dress = () => {
+      const look = skinTexture(this, findSkin(equippedSkinId())?.previewRef);
+      hamster.setTexture(look || 'menu_hamster');
+      hamster.setOrigin(look ? SKIN_BODY.x / hamster.width : 0, look ? SKIN_BODY.y / hamster.height : 0);
+    };
+    dress();
+    skinsEvents.on('change', dress);
+    this.events.once('shutdown', () => skinsEvents.off('change', dress));
     const hop = { duration: 260, ease: 'Quad.easeOut', yoyo: true, repeat: -1, repeatDelay: 1400 };
     this.tweens.add({ targets: hamster, y: hamster.y - 20 * art.scale, ...hop });
     shadow.setOrigin(0.5).setPosition(shadow.x + shadow.displayWidth / 2, shadow.y + shadow.displayHeight / 2);
@@ -100,7 +120,35 @@ export default class MenuScene extends Phaser.Scene {
     });
     bar.on('pointerup', () => this.scene.launch('Locations'));
 
-    this.addStartButton(art);
+    const start = this.addStartButton(art);
+    this.addMetaButtons(art, start);
+  }
+
+  // The meta column at the right, between the stats and Start (see META).
+  addMetaButtons(art, start) {
+    const top = art.y(STATS_BOTTOM) + META.top;
+    const room = start.y - META.top - top;
+    const gap = WIDTH * META.gap;
+    const size = Math.max(META.min, Math.min(WIDTH * META.size, (room - gap * (META.slots - 1)) / META.slots));
+    const x = WIDTH - WIDTH * META.right - size / 2;
+    const slotY = (i) => top + i * (size + gap) + size / 2;
+    this.addMetaButton(SKINS_ICON, x, slotY(0), size, () => this.scene.launch('Skins'));
+  }
+
+  // A square menu button: lights up on hover, sinks when pressed.
+  addMetaButton(key, x, y, size, onTap) {
+    this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    const button = this.add.image(x, y, key).setInteractive({ useHandCursor: true });
+    const scale = size / button.width;
+    button.setScale(scale);
+    button.on('pointerover', () => button.setTint(0xfff3dc));
+    button.on('pointerout', () => button.clearTint().setScale(scale));
+    button.on('pointerdown', () => button.setScale(scale * 0.92));
+    button.on('pointerup', () => {
+      button.setScale(scale);
+      onTap();
+    });
+    return button;
   }
 
   // No lives: the "Out of lives" window instead of a game.
@@ -141,5 +189,6 @@ export default class MenuScene extends Phaser.Scene {
       button.y = restY;
       this.startGame();
     });
+    return button;
   }
 }

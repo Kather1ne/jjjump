@@ -13,6 +13,8 @@ import ResultScene from './ResultScene.js';
 import LivesBadge from '../ui/LivesBadge.js';
 import NoLivesScene from './NoLivesScene.js';
 import LocationsScene from './LocationsScene.js';
+import SkinsScene from './SkinsScene.js';
+import { preloadSkinArt } from '../economy/skins.js';
 import { preloadEconomyArt } from '../ui/economyArt.js';
 import { COLORS, WIDTH, HEIGHT, CENTER_X, MIN_LOADING_TIME, fitCamera } from '../config.js';
 import { fitArt, smoothTextures } from '../ui/artLayout.js';
@@ -64,6 +66,8 @@ export default class BootScene extends Phaser.Scene {
     LivesBadge.preload(this);
     NoLivesScene.preload(this);
     LocationsScene.preload(this);
+    SkinsScene.preload(this);
+    preloadSkinArt(this);
     preloadEconomyArt(this);
   }
 
